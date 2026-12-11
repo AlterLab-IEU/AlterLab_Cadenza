@@ -33,13 +33,12 @@ close it: Windows gives the port to one program at a time.
   Für Elise, Prelude in C, Prelude in E minor, Brass Tacks, The Happy Farmer, Gymnopédie No. 1, Mozart's Alberti
   bass), and it ends with a first solo and the blues. A lesson is done when its last step has been played, not when
   it has been opened.
-- **Repertoire.** 25 pieces, each with levels that add notes as you get them right, one hand or both.
+- **Repertoire.** 24 pieces, each with levels that add notes as you get them right, one hand or both.
   - *Songs:* Ode to Joy, Amber Hour and Opening Night (originals, full band).
   - *Classical:* Schumann's Melody and The Happy Farmer, Minuet in G (BWV Anh. 114), the Für Elise theme, Chopin's
     Preludes in A major and E minor and the opening of the Nocturne in E-flat, Bach's Prelude in C (opening) and
     Invention No. 1, Satie's Gymnopédie No. 1, Burgmüller's Arabesque, Clementi's Sonatina in C (first movement), the
-    exposition of Mozart's Sonata K. 545, and Rachmaninoff's Prelude in C-sharp minor, complete and in the launch
-    film's 90-second edit.
+    exposition of Mozart's Sonata K. 545, and Rachmaninoff's Prelude in C-sharp minor, complete.
   - *Jazz and ragtime:* Brass Tacks, Verdigris, Salt Air and Lanterns (originals), The Entertainer and Maple Leaf Rag.
   - *Exercises:* Hanon No. 1, and scales in Scale Runner.
 
@@ -150,7 +149,7 @@ painted the emblems of the earlier concert-grand look; its raw renders stay in `
   | Sonatina Op. 36 No. 1, first movement | sonatina-1, Brian D. Rude | Not stated | Public domain |
   | Sonata K. 545, exposition | K545-1, Alejandro Sierra | Breitkopf & Härtel | CC BY-SA 3.0 |
   | Arabesque, Op. 100 No. 2 | 25EF-02, Bas Wassink | Collection Litolff | Public domain |
-  | Prelude Op. 3 No. 2 (and the film edit) | rach-prelude-op3-no2, Petro Kostandy | Not stated | CC BY-SA 4.0 |
+  | Prelude Op. 3 No. 2 (and the launch film's edit of it, hidden in the library) | rach-prelude-op3-no2, Petro Kostandy | Not stated | CC BY-SA 4.0 |
 
   The note data derived from the share-alike files (the Invention, the Nocturne, the two Schumann pieces, the Mozart
   and the Rachmaninoff) is shared under the same licence as its source. The Prelude in C and Für Elise data are
