@@ -57,11 +57,17 @@ describe('fitting to a small keyboard', () => {
     const song = builtinSongs().find((s) => s.id === 'chopin-prelude-4')!;
     const { song: fit, changed } = fitSongToRange(song, 48, 72);
     expect(changed).toBeGreaterThan(0);
-    for (let i = 0; i < fit.notes.length; i++) {
-      const n = fit.notes[i];
+    // a folded note that lands on a key already struck at that moment is dropped, so match by time, not by index
+    const written = new Map<string, number[]>();
+    for (const n of song.notes) written.set(n.t.toFixed(4), [...(written.get(n.t.toFixed(4)) ?? []), n.midi]);
+    for (const n of fit.notes) {
       expect(n.midi).toBeGreaterThanOrEqual(48);
       expect(n.midi).toBeLessThanOrEqual(72);
-      if (n.midi !== song.notes[i].midi) expect(n.sound).toBe(song.notes[i].midi);
+      const at = written.get(n.t.toFixed(4)) ?? [];
+      if (n.sound !== undefined) {
+        expect(at).toContain(n.sound);
+        expect(Math.abs(n.sound - n.midi) % 12).toBe(0);
+      } else expect(at.some((m) => Math.abs(m - n.midi) % 12 === 0)).toBe(true);
     }
   });
 });

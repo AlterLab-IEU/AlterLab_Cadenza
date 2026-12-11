@@ -14,7 +14,7 @@ const heatColor = (acc: number | null): string => {
   return 'repeating-linear-gradient(135deg, #C2362B 0 1.4px, transparent 1.4px 3.4px)';
 };
 
-/** The run marked up bar by bar: red circles where notes were missed, blue ticks on clean bars. Click a bar to loop it. */
+/** The run marked up bar by bar: red circles where notes were missed or wrong keys struck, blue ticks on clean bars. Click a bar to loop it. */
 function BarReview({ r, cfg }: { r: LearnResults; cfg: LearnConfig }) {
   const { bars, missesByBar, phraseOfBar } = r.review;
   if (bars.length < 2) return null;
@@ -28,7 +28,7 @@ function BarReview({ r, cfg }: { r: LearnResults; cfg: LearnConfig }) {
     .sort((a, b) => a.i - b.i);
   const loopBar = (i: number) => {
     const p = Math.max(0, phraseOfBar[i] ?? 0);
-    game().playSong({ ...cfg, loop: { from: p, to: p }, speed: 0.75, mode: 'dd', accelerator: true, levelUpInLoop: true });
+    game().playSong({ ...cfg, lessonPasses: undefined, loop: { from: p, to: p }, speed: 0.75, mode: 'dd', accelerator: true, levelUpInLoop: true }, true);
   };
   return (
     <div className="field">
@@ -48,7 +48,7 @@ function BarReview({ r, cfg }: { r: LearnResults; cfg: LearnConfig }) {
         <div className="row" style={{ marginTop: 4 }}>
           <span className="muted" style={{ fontSize: 13 }}>Most marks in</span>
           {worst.map((w) => (
-            <button key={w.i} className="btn small" onClick={() => loopBar(w.i)}>Bar {w.i + base} · {w.m}</button>
+            <button key={w.i} className="btn small" onClick={() => loopBar(w.i)} title="Loop the phrase this bar is in">Bar {w.i + base} · {w.m} {w.m === 1 ? 'mark' : 'marks'}</button>
           ))}
         </div>
       )}
@@ -95,12 +95,14 @@ function coach(r: LearnResults, cfg: LearnConfig): string[] {
     .sort((a, b) => b.m - a.m)
     .slice(0, 2);
   const total = r.review.missesByBar.reduce((a, b) => a + b, 0);
-  // Name the bars only when they really hold the trouble; misses spread through the piece are a tempo question.
+  // Name the bars only when they really hold the trouble; marks spread through the piece are a tempo question.
   const concentrated = total > 0 && top.reduce((a, x) => a + x.m, 0) / total >= 0.25;
   const worst = top.map((x) => x.i + base).sort((a, b) => a - b);
-  if (r.accuracy < 0.6) out.push('Take it slower: press − a few times for a lower speed, or choose Wait mode, where every note waits for you.');
+  const slower = r.accuracy < 0.6 && r.mode !== 'wait';
+  if (slower) out.push('Take it slower: press − a few times for a lower speed, or choose Note by note, where every note waits for you.');
+  if (r.wrong >= 4 && r.wrong > r.counts.miss) out.push(`${r.wrong} keys were not in the music: look at the hand before it moves${r.mode === 'wait' ? '; the song waits, so there is no hurry' : slower ? '' : ', and let each note wait in Note by note if you need to'}.`);
   if (worst.length && concentrated) out.push(`Most of the red is in bar${worst.length > 1 ? 's' : ''} ${worst.join(' and ')}: click ${worst.length > 1 ? 'them' : 'it'} above to loop just that phrase.`);
-  else if (total >= 8 && r.accuracy >= 0.6) out.push('The misses are spread through the piece: a slower run-through will help more than looping one bar.');
+  else if (total >= 8 && r.accuracy >= 0.6) out.push('The red marks are spread through the piece: a slower run-through will help more than looping one bar.');
   if (r.review.dynamics && r.review.touchScore !== null && r.review.touchScore < 0.5) out.push('Your notes were right but the loudness was not: follow the pp to ff marks; the touch graph shows where.');
   if (cfg.lessonPasses && r.accuracy >= 0.9) out.push(cfg.hands === 'both' ? 'Both hands, clean: continue the lesson, or play the whole piece from Songs.' : 'Clean with one hand: continue the lesson for the next part.');
   else if (r.accuracy >= 0.9 && cfg.speed < 1) out.push('Clean at this speed: raise it a step.');
@@ -113,8 +115,9 @@ export function Results() {
   const cfg = useStore(app, (s) => s.lastConfig);
   const fromLesson = useStore(app, (s) => s.fromLesson);
   const resume = useStore(app, (s) => s.lessonResume);
+  const lessonStep = useStore(app, (s) => s.lessonStep);
   if (!r || !cfg) return null;
-  const canResume = fromLesson !== null && resume !== null;
+  const inLesson = fromLesson !== null;
   const stretch = cfg.loop ? (cfg.loop.from === cfg.loop.to ? cfg.song.phrases[cfg.loop.from]?.name : `${cfg.song.phrases[cfg.loop.from]?.name} to ${cfg.song.phrases[cfg.loop.to]?.name}`) : null;
   const tips = r.mode === 'listen' ? [] : coach(r, cfg);
   const listen = r.mode === 'listen';
@@ -131,7 +134,7 @@ export function Results() {
         </div>
         {!listen && (
           <div className="row" style={{ gap: 32, alignItems: 'center' }}>
-            {!stretch && <Ring value={r.mastery} label="Mastery" />}
+            {!stretch && r.counted && <Ring value={r.mastery} label="Mastery" />}
             <div style={{ display: 'grid', gap: 14, flex: 1, minWidth: 260 }}>
               <div className="stats">
                 <div className="stat"><div className="v">{Math.round(r.score).toLocaleString('en-GB')}</div><div className="k">Score</div></div>
@@ -144,7 +147,10 @@ export function Results() {
                 <span>Great {r.counts.great}</span>
                 <span className="muted">Good {r.counts.good}</span>
                 <span style={{ color: '#C2362B' }}>Missed {r.counts.miss}</span>
+                <span style={{ color: '#C2362B' }}>Wrong keys {r.wrong}</span>
               </div>
+              {r.mode === 'wait' && !stretch && <p className="results-note">Note by note is practice: it does not count toward mastery or your best.</p>}
+              {r.counted && r.tempo < 0.995 && <p className="results-note">Played at {Math.round(r.tempo * 100)}% of the tempo: score and mastery count for that share.</p>}
             </div>
           </div>
         )}
@@ -167,17 +173,17 @@ export function Results() {
           </div>
         )}
         <div className="row">
-          {canResume && (
-            <button className="btn primary" autoFocus onClick={() => game().startLesson(fromLesson as string, resume as number)}>Continue the lesson</button>
+          {inLesson && (
+            <button className="btn primary" autoFocus onClick={() => game().completeLessonStep()}>{resume === null ? 'Finish the lesson' : 'Continue the lesson'}</button>
           )}
-          <button className={`btn ${canResume ? '' : 'primary'}`} autoFocus={!canResume} onClick={() => { game().playSong({ ...cfg, mode: listen ? 'dd' : cfg.mode }); if (fromLesson) app.set({ fromLesson, lessonResume: resume }); }}>{listen ? 'Now play it' : 'Play again'}</button>
+          <button className={`btn ${inLesson ? '' : 'primary'}`} autoFocus={!inLesson} onClick={() => game().playSong({ ...cfg, mode: listen ? 'dd' : cfg.mode }, true)}>{listen ? 'Now play it' : 'Play again'}</button>
           {weakName && r.weakest !== null && !listen && !stretch && (
-            <button className="btn" onClick={() => game().playSong({ ...cfg, loop: { from: r.weakest as number, to: r.weakest as number }, speed: 0.75, mode: 'dd', accelerator: true, levelUpInLoop: true })}>
+            <button className="btn" onClick={() => game().playSong({ ...cfg, lessonPasses: undefined, loop: { from: r.weakest as number, to: r.weakest as number }, speed: 0.75, mode: 'dd', accelerator: true, levelUpInLoop: true }, true)}>
               Practise “{weakName}” in Riff Repeater
             </button>
           )}
           {fromLesson && cfg.hands !== 'both' && (
-            <button className="btn" onClick={() => game().playFromLesson(fromLesson, cfg.song.id, 'both', cfg.speed, { phrases: cfg.loop ? [cfg.loop.from, cfg.loop.to] : undefined, passes: cfg.lessonPasses, resume })}>Now both hands</button>
+            <button className="btn" onClick={() => game().playFromLesson(fromLesson, cfg.song.id, 'both', cfg.speed, { phrases: cfg.loop ? [cfg.loop.from, cfg.loop.to] : undefined, passes: cfg.lessonPasses, resume, step: lessonStep })}>Now both hands</button>
           )}
           {fromLesson ? (
             <button className="btn ghost" onClick={() => game().go('lessons')}>Lessons</button>

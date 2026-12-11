@@ -39,7 +39,7 @@ export function Calibrate() {
                   {h.spreadMs !== null && ` · spread ±${h.spreadMs} ms`}
                 </div>
                 <div className="row" style={{ justifyContent: 'center' }}>
-                  <button className="btn primary" onClick={() => { settings.set({ calibrationMs: h.resultMs ?? 0 }); game().toast(`Calibration saved: ${h.resultMs} ms`); game().go('home'); }}>Use this</button>
+                  <button className="btn primary" onClick={() => { settings.set({ calibrationMs: h.resultMs ?? 0, calibrated: true }); game().toast(`Calibration saved: ${h.resultMs} ms`); game().go('home'); }}>Use this</button>
                   <button className="btn" onClick={() => game().startCalibration()}>Again</button>
                 </div>
               </>

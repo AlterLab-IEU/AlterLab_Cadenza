@@ -158,7 +158,7 @@ export function SessionSetup() {
           </div>
           <div className="field">
             <span className="label">Scale</span>
-            <div className="seg">
+            <div className="seg even" role="group" aria-label="Scale">
               {SCALE_ORDER.map((s) => (
                 <button key={s} aria-pressed={cfg.scale === s} onClick={() => set({ scale: s })}>{SCALES[s].name}</button>
               ))}

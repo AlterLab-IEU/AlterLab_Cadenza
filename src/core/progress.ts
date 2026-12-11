@@ -31,6 +31,20 @@ export function saveSong(id: string, hands: string, p: SongProgress): void {
   }
 }
 
+/** A piece's record over every hand choice: the most mastered, every play, the latest date. */
+export function songOverall(id: string): { bestMastery: number; plays: number; lastPlayed: number } {
+  let bestMastery = 0;
+  let plays = 0;
+  let lastPlayed = 0;
+  for (const h of ['both', 'R', 'L']) {
+    const p = loadSong(id, h);
+    bestMastery = Math.max(bestMastery, p.bestMastery || 0);
+    plays += p.plays || 0;
+    lastPlayed = Math.max(lastPlayed, p.lastPlayed || 0);
+  }
+  return { bestMastery, plays, lastPlayed };
+}
+
 export function resetSong(id: string): void {
   for (const h of ['both', 'R', 'L']) {
     try {

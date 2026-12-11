@@ -31,7 +31,9 @@ function useShortcuts() {
             g.endSession();
             return;
           case 'arcadePlay':
-            g.go('arcade');
+            // Esc pauses a game in progress (its card has the way out); a game that is over goes back to the menu
+            if (g.arcade()?.isOver) g.go('arcade');
+            else g.arcadePauseToggle();
             return;
           case 'results':
             g.go(st.fromLesson ? 'lessons' : 'songs');
@@ -62,6 +64,9 @@ function useShortcuts() {
       } else if (st.screen === 'session' && e.code === 'Space') {
         e.preventDefault();
         g.session()?.toggleMute();
+      } else if (st.screen === 'arcadePlay' && e.code === 'Space') {
+        e.preventDefault();
+        g.arcadePauseToggle();
       }
     };
     window.addEventListener('keydown', onKey);

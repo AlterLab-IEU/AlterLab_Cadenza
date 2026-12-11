@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useStore } from '../core/store';
 import { game } from '../game/instance';
 
@@ -43,6 +43,36 @@ export function Toggle(props: { checked: boolean; onChange: (v: boolean) => void
     <button type="button" className="toggle" role="switch" aria-checked={props.checked} onClick={() => props.onChange(!props.checked)} style={{ background: 'none', border: 0, padding: 0 }}>
       <span className="sw" />
       <span>{props.children}</span>
+    </button>
+  );
+}
+
+/** For actions that cannot be undone: the first press arms it and asks, the second within a few seconds does it. */
+/**
+ * A destructive action that takes two presses. The armed label is kept about as long as the idle one, so the button
+ * stays under the pointer for the second press; `hint` says what will be lost.
+ */
+export function ConfirmButton({ label, confirm, hint, onConfirm, className = 'btn ghost small' }: { label: string; confirm: string; hint?: string; onConfirm: () => void; className?: string }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = window.setTimeout(() => setArmed(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [armed]);
+  return (
+    <button
+      className={`${className}${armed ? ' armed' : ''}`}
+      title={hint}
+      onBlur={() => setArmed(false)}
+      onClick={() => {
+        if (!armed) setArmed(true);
+        else {
+          setArmed(false);
+          onConfirm();
+        }
+      }}
+    >
+      {armed ? confirm : label}
     </button>
   );
 }

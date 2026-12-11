@@ -1,6 +1,6 @@
 // Pieces: the course's second half. Each lesson takes one piece from the library apart the way a teacher would:
 // what it is and how it sounds, the one idea of theory it is built on, its first phrase note by note with the
-// fingering, then the piece itself in Wait mode, looped on those bars until two clean passes, one hand and then both.
+// fingering, then the piece itself note by note, looped on those bars until two clean passes, one hand and then both.
 //
 // Fingerings are the usual teaching ones, written out here rather than computed. MIDI: middle C (C4) is 60.
 
@@ -62,7 +62,7 @@ export const PIECES: Lesson[] = [
       {
         title: 'Right hand, in the piece',
         body: [
-          'Now in the piece itself, in Wait mode: every note waits at the line until you play it. It loops the first eight bars until you have played them cleanly twice, then brings you back here.',
+          'Now in the piece itself, in Note by note: every note waits at the line until you play it. It loops the first eight bars until you have played them cleanly twice, then brings you back here.',
         ],
         task: { kind: 'song', songId: 'bach-minuet-g', hands: 'R', speed: 0.8, phrases: [0, 1], passes: 2, say: 'Practise bars 1 to 8, right hand' },
       },
@@ -133,7 +133,7 @@ export const PIECES: Lesson[] = [
       },
       {
         title: 'Right hand, in the piece',
-        body: ['Wait mode, the opening phrase on a loop, until two clean passes.'],
+        body: ['Note by note, the opening phrase on a loop, until two clean passes.'],
         task: { kind: 'song', songId: 'fur-elise', hands: 'R', speed: 0.75, phrases: [0, 0], passes: 2, say: 'Practise the opening, right hand' },
       },
       {
@@ -211,7 +211,7 @@ export const PIECES: Lesson[] = [
       {
         title: 'In the piece',
         body: [
-          'Bars 1 to 4 in Wait mode, both hands. Before each bar, find the chord shape with both hands, then ripple it.',
+          'Bars 1 to 4, note by note, both hands. Before each bar, find the chord shape with both hands, then ripple it.',
         ],
         task: { kind: 'song', songId: 'prelude-in-c', hands: 'both', speed: 0.6, phrases: [0, 1], passes: 2, say: 'Bars 1 to 4, both hands' },
       },
@@ -280,7 +280,7 @@ export const PIECES: Lesson[] = [
       },
       {
         title: 'Left hand, in the piece',
-        body: ['The left hand alone first: soft, even eighth notes, sliding from chord to chord. Wait mode loops the opening until two clean passes.'],
+        body: ['The left hand alone first: soft, even eighth notes, sliding from chord to chord. Note by note loops the opening until two clean passes.'],
         task: { kind: 'song', songId: 'chopin-prelude-4', hands: 'L', speed: 0.75, phrases: [0, 1], passes: 2, say: 'The opening, left hand' },
       },
       {
@@ -340,7 +340,7 @@ export const PIECES: Lesson[] = [
       },
       {
         title: 'Right hand, with the band',
-        body: ['The riff in Wait mode, looped until two clean passes. The highway is already swung: play each note when it reaches the line.'],
+        body: ['The riff, note by note, looped until two clean passes. The highway is already swung: play each note when it reaches the line.'],
         task: { kind: 'song', songId: 'brass-tacks', hands: 'R', speed: 0.75, phrases: [0, 0], passes: 2, say: 'The riff, right hand' },
       },
       {
@@ -374,7 +374,7 @@ export const PIECES: Lesson[] = [
       },
       {
         title: 'Left hand, in the piece',
-        body: ['The tune alone in Wait mode, looped on the first phrase. Play it strongly, mf or louder.'],
+        body: ['The tune alone, note by note, looped on the first phrase. Play it strongly, mf or louder.'],
         task: { kind: 'song', songId: 'schumann-happy-farmer', hands: 'L', speed: 0.8, phrases: [0, 0], passes: 2, say: 'The tune, left hand' },
       },
       {

@@ -27,6 +27,7 @@ interface Slab {
 }
 
 const AMBER = linRgb(PALETTE.rightHand, 1.4);
+const RED = linRgb(PALETTE.red, 1);
 const RED_PENCIL = new THREE.Color(PALETTE.red);
 
 export class ChordSiege extends ArcadeBase implements ModeController {
@@ -42,6 +43,7 @@ export class ChordSiege extends ArcadeBase implements ModeController {
 
   constructor(ctx: GameCtx, private hints: boolean, private startWave: number) {
     super(ctx, 'chordsiege', 3);
+    this.shared.add(this.geo).add(this.edgeGeo);
     arcadeHud.set({ prompt: hints ? 'Hints on: chord tones glow on the keys (half points)' : 'Hold all the chord tones together' });
     this.level = startWave;
   }
@@ -106,21 +108,20 @@ export class ChordSiege extends ArcadeBase implements ModeController {
     this.ctx.sfx.shatter();
     this.ctx.stage.kick(0.6);
     this.ctx.stage.shake(0.3);
-    this.ctx.stage.world.remove(s.group);
+    this.discard(s.group);
     this.combo++;
     this.destroyed++;
     const early = Math.max(0, Math.min(1, -s.z / 60));
     const pts = Math.round((150 + early * 150) * (1 + Math.min(this.combo, 20) * 0.1) * (this.hints ? 0.5 : 1));
     this.score += pts;
     this.flash(`${s.chord.name}  +${pts}`, 'good');
-    if (this.destroyed % 6 === 0) {
-      this.speed *= 1.1;
-      const w = this.wave();
-      if (w !== this.level) {
-        this.level = w;
-        this.flash(`Wave ${w}`, 'info');
-        this.ctx.sfx.levelUp();
-      }
+    if (this.destroyed % 6 === 0) this.speed *= 1.1;
+    // the wave shown is the wave being played: it changes with the chords, every eighth one
+    const w = this.wave();
+    if (w !== this.level) {
+      this.level = w;
+      this.flash(`Wave ${w}`, 'info');
+      this.ctx.sfx.levelUp();
     }
   }
 
@@ -131,6 +132,7 @@ export class ChordSiege extends ArcadeBase implements ModeController {
   noteOff(): void {}
 
   update(dt: number, now: number): void {
+    dt = this.step(dt, now);
     if (!this.over) {
       this.spawnIn -= dt;
       const maxOnField = this.destroyed > 12 ? 2 : 1;
@@ -149,8 +151,8 @@ export class ChordSiege extends ArcadeBase implements ModeController {
       s.group.scale.setScalar(farScale(s.z, 64, 0.8));
       s.mat.color.set(PALETTE.paperBright).lerp(RED_PENCIL, Math.min(1, s.hurt) * 0.6);
       if (s.z > -1.2 && !this.over) {
-        this.ctx.stage.fx.explode(s.group.position, [1.6, 0.25, 0.18], 80, 0.8);
-        this.ctx.stage.world.remove(s.group);
+        this.ctx.stage.fx.explode(s.group.position, RED, 80, 0.8);
+        this.discard(s.group);
         this.lives--;
         this.combo = 0;
         this.ctx.sfx.fail();

@@ -494,15 +494,15 @@ const BASICS: Lesson[] = [
         title: 'How the highway works',
         body: [
           'In Learn mode the notes come towards the keyboard down lanes, one lane per key. Play each note as it reaches the double bar line. Filled notes are for the right hand, open notes for the left.',
-          'Wait mode stops each note at the line until you play it, so you can take your time. The staff above shows the same notes as printed music.',
+          'Note by note stops each note at the line until you play it, so you can take your time. The staff above shows the same notes as printed music.',
         ],
       },
       {
         title: 'Ode to Joy, right hand',
         body: [
-          'Beethoven\'s melody stays in your right-hand C position, thumb on middle C, apart from one low G at the end of the middle section: reach the thumb down for it. It opens in Wait mode at three-quarter speed, so each note waits for you.',
+          'Beethoven\'s melody stays in your right-hand C position, thumb on middle C, apart from one low G at the end of the middle section: reach the thumb down for it. It opens note by note at three-quarter speed, so each note waits for you.',
         ],
-        task: { kind: 'song', songId: 'ode-to-joy', hands: 'R', speed: 0.75, say: 'Open Ode to Joy (right hand, Wait mode)' },
+        task: { kind: 'song', songId: 'ode-to-joy', hands: 'R', speed: 0.75, say: 'Open Ode to Joy (right hand, note by note)' },
       },
     ],
   },

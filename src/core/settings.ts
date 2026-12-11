@@ -44,6 +44,8 @@ export interface Settings {
   metronome: number;
   quality: 'high' | 'medium' | 'low';
   calibrationMs: number;
+  /** True once the offset has been measured or set by hand (the home screen asks until then). */
+  calibrated: boolean;
   bindings: Partial<Record<ActionId, Binding>>;
   leftColor: string;
   rightColor: string;
@@ -70,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   metronome: 0.5,
   quality: 'high',
   calibrationMs: 0,
+  calibrated: false,
   bindings: {},
   leftColor: '#5A3E2B',
   rightColor: '#1B1A17',
@@ -94,7 +97,12 @@ const OLD_KEY = 'cadenza.settings.v2';
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) };
+    if (raw) {
+      const s = JSON.parse(raw) as Partial<Settings>;
+      // saved before the flag existed: an offset other than zero was measured
+      if (s.calibrated === undefined) s.calibrated = (s.calibrationMs ?? 0) !== 0;
+      return { ...DEFAULT_SETTINGS, ...s };
+    }
     // From the concert-grand build: keep the player's setup (MIDI, range, calibration, volumes, bindings) but
     // not its brass and verdigris hand colours, which do not read on paper.
     const old = localStorage.getItem(OLD_KEY);

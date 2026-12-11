@@ -125,6 +125,9 @@ export const sessionHud = createStore<SessionHud>({
   bar: 0, beat: 0, inScale: 1, style: '', muted: false, beats: 4, lineup: '', next: '', trade: null,
 });
 
+/** How long a chord name stays on the highway after it sounds. */
+const TRAIL_MS = 3200;
+
 const PAD_DRUMS: Record<number, DrumVoice> = {
   36: 'kick', 37: 'rim', 38: 'snare', 39: 'clap', 40: 'snare', 41: 'tomLo', 42: 'hat', 43: 'tomLo', 44: 'hat',
   45: 'tomMid', 46: 'openhat', 47: 'tomMid', 48: 'tomHi', 49: 'crash', 50: 'tomHi', 51: 'ride',
@@ -165,6 +168,8 @@ export class SessionController implements ModeController {
   })();
   private bpb: number;
   private lineup: string;
+  /** Notes played in this session (a lesson's jam counts once there has been some playing). */
+  played = 0;
 
   constructor(private ctx: GameCtx, private cfg: SessionConfig) {
     this.brain = new SessionBrain({
@@ -274,7 +279,18 @@ export class SessionController implements ModeController {
     this.call = null;
   }
 
+  /** What to say when the session ends: the trades answered and their average, or nothing for a plain jam. */
+  summary(): string | null {
+    if (!this.cfg.trade) return null;
+    if (this.call && this.answer.length) this.finishAnswer();
+    const n = this.trades.length;
+    if (n === 0) return null;
+    const avg = Math.round(this.trades.reduce((a, t) => a + t.score, 0) / n);
+    return `${n} answer${n === 1 ? '' : 's'} traded · average ${avg} of 100`;
+  }
+
   noteOn(e: NoteEvent): void {
+    this.played++;
     const t = this.ctx.eng.heardAt(e.perf);
     this.brain.noteOn(t, e.midi, e.vel);
     // an answer counts from a little before its first beat to the end of its second bar
@@ -389,10 +405,11 @@ export class SessionController implements ModeController {
     this.ribbon.draw(stage, now, speed);
     this.beatLines = this.beatLines.filter((b) => now - b.perf < 6000);
     for (const b of this.beatLines) stage.highway.pushBeat(-((now - b.perf) / 1000) * speed, b.bar ? 0.85 : 0.3);
-    this.chordTrail = this.chordTrail.filter((c) => now - c.perf < 6500);
+    // A chord's name drifts up the page and is gone before it reaches the chord printed at the top of the screen.
+    this.chordTrail = this.chordTrail.filter((c) => now - c.perf < TRAIL_MS);
     for (const c of this.chordTrail) {
       const z = -((now - c.perf) / 1000) * speed - 1;
-      stage.labels.push(c.name, 0, 3.4, z, 1.6, Math.max(0, 1 - (now - c.perf) / 6500), c.you ? PALETTE.ivory : PALETTE.brassHi);
+      stage.labels.push(c.name, 0, 3.4, z, 1.6, Math.max(0, 1 - (now - c.perf) / TRAIL_MS), c.you ? PALETTE.ink : PALETTE.red);
     }
 
     // the scale lives on the keys and the lanes

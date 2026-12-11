@@ -90,6 +90,9 @@ export class LessonController implements ModeController {
   }
 
   setStep(i: number): void {
+    // a rhythm exercise schedules all its clicks at once: none may tick on over another step
+    if (lessonHud.get().rhythm?.running) this.ctx.band.stopAll(0.02);
+    this.ctx.piano.allOff('assist', false);
     this.stepIdx = i;
     this.seqIdx = 0;
     this.wrongHere = 0;
@@ -104,7 +107,8 @@ export class LessonController implements ModeController {
     const total = !t ? 0 : t.kind === 'pcs' ? t.count : t.kind === 'sequence' ? t.notes.length : t.kind === 'ascending' ? t.count : t.kind === 'read' ? t.notes.length : t.kind === 'velocity' ? t.count : t.kind === 'rhythm' ? t.pattern.length * t.repeats : 1;
     lessonHud.set({
       active: true, lessonId: this.lesson.id, step: i, done: !t, progress: 0, total, found: [], wrong: null,
-      message: t ? t.say : '', tone: 'neutral', readIdx: 0, lastVel: null,
+      // the task is printed in the card ("Your turn"); the footer line is for what the playing says back
+      message: '', tone: 'neutral', readIdx: 0, lastVel: null,
       rhythm: t?.kind === 'rhythm' ? { marks: new Array(t.pattern.length * t.repeats).fill(null), beat: -1, running: false, countIn: this.countIn } : null,
     });
     markLesson(this.lesson.id, i, false);
@@ -375,6 +379,7 @@ export class LessonController implements ModeController {
   private lastWrongShown = 0;
 
   dispose(): void {
+    if (lessonHud.get().rhythm?.running) this.ctx.band.stopAll(0.02);
     lessonHud.set({ active: false });
     this.ctx.piano.allOff('assist', false);
     this.ctx.stage.keyboard.setLabels(settings.get().labels);

@@ -45,6 +45,7 @@ export class Updraft extends ArcadeBase implements ModeController {
 
   constructor(ctx: GameCtx) {
     super(ctx, 'updraft', 0);
+    this.shared.add(this.ringGeo);
     arcadeHud.set({ prompt: 'Soft is low, loud is high. Keep playing to stay up.', time: RUN_SECONDS, meter: 0 });
     this.glider = new THREE.Group();
     const body = new THREE.Mesh(
@@ -85,7 +86,7 @@ export class Updraft extends ArcadeBase implements ModeController {
   }
 
   noteOn(e: NoteEvent): void {
-    if (this.over) return;
+    if (this.over || performance.now() < this.readyAt) return;
     this.target = yForVel(e.vel);
     this.lastNote = this.time;
     this.lastVel = e.vel;
@@ -95,6 +96,7 @@ export class Updraft extends ArcadeBase implements ModeController {
   noteOff(): void {}
 
   update(dt: number, now: number): void {
+    dt = this.step(dt, now);
     this.time += dt;
     if (!this.over) {
       this.remaining -= dt;
@@ -113,7 +115,7 @@ export class Updraft extends ArcadeBase implements ModeController {
     this.glider.position.set(Math.sin(this.time * 0.9) * 0.35, this.y + Math.sin(this.time * 3) * 0.05, GLIDER_Z);
     this.glider.rotation.z = Math.sin(this.time * 0.9) * 0.18;
     this.glider.rotation.x = THREE.MathUtils.clamp((this.target - this.y) * 0.25, -0.5, 0.5);
-    if (Math.random() < 0.6) this.ctx.stage.fx.ember(this.glider.position.x, this.glider.position.y, GLIDER_Z + 0.7, AMBER);
+    if (dt > 0 && Math.random() < 0.6) this.ctx.stage.fx.ember(this.glider.position.x, this.glider.position.y, GLIDER_Z + 0.7, AMBER);
 
     const keep: Gate[] = [];
     for (const g of this.gates) {
@@ -141,11 +143,11 @@ export class Updraft extends ArcadeBase implements ModeController {
           this.combo = 0;
           this.flash(`${g.mark} missed`, 'bad');
           this.ctx.sfx.fail();
-          g.mat.color.setRGB(1.5, 0.2, 0.15);
+          g.mat.color.set(PALETTE.red);
         }
       }
       if (g.z > 6) {
-        this.ctx.stage.world.remove(g.group);
+        this.discard(g.group);
         continue;
       }
       keep.push(g);

@@ -4,7 +4,10 @@
 import type { GameCtx, ModeController } from '../game/context';
 import type { NoteEvent } from '../input/hub';
 import { createStore } from '../core/store';
-import { median } from '../core/math';
+import { linRgb, median } from '../core/math';
+import { PALETTE } from '../core/palette';
+
+const BLUE = linRgb(PALETTE.blue, 1);
 
 export interface CalibHud {
   active: boolean;
@@ -59,7 +62,7 @@ export class CalibrateController implements ModeController {
       this.ctx.stage.beat(k % 4 === 0 ? 1 : 0.6);
       calibHud.set({ beat: k });
     }
-    for (const [m] of this.ctx.input.held) this.ctx.stage.highway.setLane(m, 1.4, 1.1, 0.4, 0.8);
+    for (const [m] of this.ctx.input.held) this.ctx.stage.highway.setLane(m, BLUE[0], BLUE[1], BLUE[2], 0.8);
     if (!calibHud.get().done && heard > this.t0 + (this.countIn + this.total) * this.beatSec + 0.3) {
       const ms = this.offsets.map((o) => o * 1000);
       const med = median(ms);
@@ -69,6 +72,8 @@ export class CalibrateController implements ModeController {
   }
 
   dispose(): void {
+    // the clicks are all scheduled up front: leaving must silence the ones still to come
+    this.ctx.band.stopAll(0.02);
     calibHud.set({ active: false });
   }
 }

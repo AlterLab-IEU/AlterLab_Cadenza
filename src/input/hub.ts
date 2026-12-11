@@ -38,6 +38,7 @@ type NoteFn = (e: NoteEvent) => void;
 type PedalFn = (down: boolean, perf: number) => void;
 type ActionFn = (a: ActionId, value: number) => void;
 type PadFn = (pad: number, vel: number, perf: number) => void;
+type LostFn = (name: string) => void;
 
 const KEYMAP: Record<string, number> = {
   KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11,
@@ -65,6 +66,13 @@ export class InputHub {
   private pedalFns = new Set<PedalFn>();
   private actionFns = new Set<ActionFn>();
   private padFns = new Set<PadFn>();
+  private lostFns = new Set<LostFn>();
+  /**
+   * Whether Tab is the computer keyboard's sustain pedal. Off on menus and cards, where Tab has to move the focus
+   * (keyboard access); the game turns it on while a piece, a jam or a training game is being played.
+   */
+  tabPedal = false;
+  private tabDown = false;
   /** Computer keys held, with the pitch each one started (so an octave shift mid-note releases the right key). */
   private keysDown = new Map<string, number>();
   keyboardEnabled = true;
@@ -85,6 +93,11 @@ export class InputHub {
     this.padFns.add(fn);
     return () => this.padFns.delete(fn);
   }
+  /** A MIDI input that was connected has gone (unplugged, powered off). */
+  onDeviceLost(fn: LostFn): () => void {
+    this.lostFns.add(fn);
+    return () => this.lostFns.delete(fn);
+  }
 
   async initMidi(): Promise<void> {
     if (!this.status.get().supported) {
@@ -101,18 +114,23 @@ export class InputHub {
     }
   }
 
-  private connected = new Set<string>();
+  private connected = new Map<string, string>();
 
   private attach(): void {
     if (!this.access) return;
     const want = settings.get().midiInput;
     const devices: DeviceInfo[] = [];
-    // A keyboard unplugged mid-chord never sends its note-offs: release everything it was holding.
-    const now = new Set<string>();
+    // A keyboard unplugged mid-chord never sends its note-offs, or its pedal-up: release everything it was holding.
+    const now = new Map<string, string>();
     this.access.inputs.forEach((input) => {
-      if (input.state === 'connected') now.add(input.id);
+      if (input.state === 'connected') now.set(input.id, input.name ?? 'MIDI input');
     });
-    for (const id of this.connected) if (!now.has(id)) this.allNotesOff(performance.now());
+    for (const [id, name] of this.connected) {
+      if (now.has(id)) continue;
+      this.allNotesOff(performance.now());
+      this.setPedal(false, performance.now());
+      this.lostFns.forEach((f) => f(name));
+    }
     this.connected = now;
     this.access.inputs.forEach((input) => {
       devices.push({ id: input.id, name: input.name ?? 'MIDI input', manufacturer: input.manufacturer ?? '', state: input.state });
@@ -218,7 +236,9 @@ export class InputHub {
         return;
       }
       if (e.code === 'Tab') {
+        if (!this.tabPedal) return;
         e.preventDefault();
+        this.tabDown = true;
         this.setPedal(true, e.timeStamp);
         return;
       }
@@ -232,7 +252,10 @@ export class InputHub {
     });
     target.addEventListener('keyup', (e) => {
       if (e.code === 'Tab') {
-        this.setPedal(false, e.timeStamp);
+        if (this.tabDown) {
+          this.tabDown = false;
+          this.setPedal(false, e.timeStamp);
+        }
         return;
       }
       const midi = this.keysDown.get(e.code);
@@ -243,6 +266,10 @@ export class InputHub {
     target.addEventListener('blur', () => {
       for (const midi of this.keysDown.values()) this.emitNote(midi, 0, performance.now(), 'keys');
       this.keysDown.clear();
+      if (this.tabDown) {
+        this.tabDown = false;
+        this.setPedal(false, performance.now());
+      }
     });
   }
 }

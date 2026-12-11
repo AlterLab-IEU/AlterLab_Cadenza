@@ -1,5 +1,7 @@
+import { useRef, useState } from 'react';
 import { useStore } from '../core/store';
 import { ACTION_LABELS, RANGE_PRESETS, settings, type ActionId } from '../core/settings';
+import { downloadBackup, parseBackup, restoreBackup } from '../core/backup';
 import { game } from '../game/instance';
 import { noteName } from '../music/theory';
 import { BackButton, MidiChip, Seg, Slider, Toggle } from './kit';
@@ -12,6 +14,35 @@ export function SettingsScreen() {
   const set = settings.set;
   const preset = RANGE_PRESETS.find((p) => p.lo === s.lowNote && p.hi === s.highNote);
   const seen = st.seenLo !== null && st.seenHi !== null ? [st.seenLo, st.seenHi] : null;
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<{ text: string; saved: string; entries: number; midis: number } | null>(null);
+  const save = () => {
+    void downloadBackup().then(
+      (n) => game().toast(`Backup saved: ${n.entries} entries${n.midis ? `, ${n.midis} MIDI file${n.midis > 1 ? 's' : ''}` : ''}`),
+      () => game().toast('Could not save the backup'),
+    );
+  };
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    void f.text().then((text) => {
+      try {
+        const b = parseBackup(text);
+        setPending({ text, saved: b.saved.slice(0, 10), entries: Object.keys(b.store).length, midis: b.midis.length });
+      } catch (err) {
+        game().toast(`${f.name}: ${(err as Error).message}`);
+      }
+    });
+  };
+  const restore = () => {
+    if (!pending) return;
+    void restoreBackup(pending.text).then(
+      () => {
+        game().toast('Backup restored: reloading');
+        window.setTimeout(() => location.reload(), 700);
+      },
+      () => game().toast('Could not restore the backup'),
+    );
+  };
   return (
     <div className="page interactive">
       <div className="page-head">
@@ -67,18 +98,42 @@ export function SettingsScreen() {
           <h3>Sound</h3>
           <Slider label="Master" min={0} max={1} step={0.01} value={s.master} onChange={(v) => set({ master: v })} format={pct} />
           <Slider label="Your piano" min={0} max={1} step={0.01} value={s.piano} onChange={(v) => set({ piano: v })} format={pct} />
-          <Slider label="Assist piano (notes above your level, other hand)" min={0} max={1} step={0.01} value={s.assist} onChange={(v) => set({ assist: v })} format={pct} />
+          <div className="field">
+            <Slider label="Assist piano" min={0} max={1} step={0.01} value={s.assist} onChange={(v) => set({ assist: v })} format={pct} />
+            <span className="hint">Plays the notes above your level and the other hand.</span>
+          </div>
           <Slider label="Band" min={0} max={1} step={0.01} value={s.band} onChange={(v) => set({ band: v })} format={pct} />
           <Slider label="Metronome" min={0} max={1} step={0.01} value={s.metronome} onChange={(v) => set({ metronome: v })} format={pct} />
-          <div className="row">
-            <span className="muted" style={{ fontSize: 13 }}>Calibration offset: <span className="mono">{s.calibrationMs} ms</span></span>
-            <button className="btn small" onClick={() => game().go('calibrate')}>Calibrate</button>
+          <div className="field">
+            <Slider label="Calibration" min={-150} max={300} step={5} value={s.calibrationMs} onChange={(v) => set({ calibrationMs: v, calibrated: true })} format={(v) => `${v > 0 ? '+' : ''}${v} ms`} />
+            <span className="hint">How late your key presses arrive after the sound. Measure it, then nudge it here if hits still read early or late.</span>
+            <div className="row">
+              <button className="btn small" onClick={() => game().go('calibrate')}>Measure</button>
+              {s.calibrationMs !== 0 && <button className="btn ghost small" onClick={() => set({ calibrationMs: 0 })}>Back to 0</button>}
+            </div>
+          </div>
+          <div className="field data">
+            <span className="label">Your data</span>
+            <span className="hint">Levels, bests, the course, the practice log, these settings and imported files live in this browser. Save them to a file before you change machine or browser.</span>
+            <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+            {pending ? (
+              <div className="row">
+                <span className="hint" style={{ flexBasis: '100%' }}>Replace everything here with the backup{pending.saved ? ` of ${pending.saved}` : ''} ({pending.entries} entries{pending.midis ? `, ${pending.midis} MIDI` : ''})?</span>
+                <button className="btn small armed" onClick={restore}>Replace</button>
+                <button className="btn ghost small" onClick={() => setPending(null)}>Cancel</button>
+              </div>
+            ) : (
+              <div className="row">
+                <button className="btn small" onClick={save}>Save a backup</button>
+                <button className="btn small" onClick={() => fileRef.current?.click()}>Restore</button>
+              </div>
+            )}
           </div>
         </div>
 
         <div className="panel">
           <h3>Display and play</h3>
-          <Slider label="Note speed" min={8} max={22} step={0.5} value={s.noteSpeed} onChange={(v) => set({ noteSpeed: v })} format={(v) => `${v} · ${(72 / v).toFixed(1)} s of look-ahead`} />
+          <Slider label="Note speed" min={8} max={22} step={0.5} value={s.noteSpeed} onChange={(v) => set({ noteSpeed: v })} format={(v) => `${v} · ${(72 / v).toFixed(1)} s ahead`} />
           <div className="field">
             <span className="label">Key names</span>
             <Seg value={s.labels} onChange={(v) => set({ labels: v })} options={[{ value: 'off', label: 'Off' }, { value: 'c', label: 'C keys' }, { value: 'all', label: 'All white keys' }]} />
@@ -97,7 +152,7 @@ export function SettingsScreen() {
               <input type="color" value={s.rightColor} onChange={(e) => set({ rightColor: e.target.value })} aria-label="Right hand colour" />
             </label>
             <label className="field" style={{ gap: 6 }}>
-              <span className="label">Left hand ink (drawn open)</span>
+              <span className="label">Left hand ink</span>
               <input type="color" value={s.leftColor} onChange={(e) => set({ leftColor: e.target.value })} aria-label="Left hand colour" />
             </label>
           </div>

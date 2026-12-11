@@ -71,6 +71,9 @@ export const ARCADE_INFO: Record<ArcadeId, { title: string; skill: string; blurb
 
 let flashId = 0;
 
+/** How long the start card stays up; play begins when it has gone. */
+export const READY_MS = 3400;
+
 export abstract class ArcadeBase {
   protected score = 0;
   protected lives: number;
@@ -80,6 +83,12 @@ export abstract class ArcadeBase {
   protected tmp = new THREE.Vector3();
   protected tmp2 = new THREE.Vector3();
   private hudAt = 0;
+  /** Paused by the player (or because the window was hidden): nothing moves, nothing is judged. */
+  paused = false;
+  /** performance.now() at which the start card has gone and the game begins. */
+  protected readyAt = performance.now() + READY_MS;
+  /** Geometries shared by every target of a game: kept when one target is thrown away. */
+  protected shared = new Set<THREE.BufferGeometry>();
 
   constructor(protected ctx: GameCtx, readonly game: ArcadeId, maxLives: number) {
     this.lives = maxLives;
@@ -101,6 +110,44 @@ export abstract class ArcadeBase {
     arcadeHud.set({ score: Math.round(this.score), lives: this.lives, combo: this.combo, level: this.level, ...extra });
   }
 
+  get isOver(): boolean {
+    return this.over;
+  }
+
+  setPaused(p: boolean): void {
+    if (this.over || p === this.paused) return;
+    this.paused = p;
+    if (p) this.onPause();
+    else this.onResume();
+  }
+
+  protected onPause(): void {}
+  protected onResume(): void {}
+
+  /** The time to simulate this frame: none while paused, and none while the start card is still up. */
+  protected step(dt: number, now: number): number {
+    return this.paused || now < this.readyAt ? 0 : dt;
+  }
+
+  /** Leaving a game that is not over: the score stands if it is a best. */
+  quit(): void {
+    if (!this.over && this.score > 0) arcadeRecord(this.game, Math.round(this.score));
+  }
+
+  /** Take a target out of the scene and free what was made for it (its materials and label textures). */
+  protected discard(obj: THREE.Object3D): void {
+    this.ctx.stage.world.remove(obj);
+    obj.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry && !this.shared.has(m.geometry)) m.geometry.dispose();
+      const mats = m.material as THREE.Material | THREE.Material[] | undefined;
+      for (const mat of Array.isArray(mats) ? mats : mats ? [mats] : []) {
+        (mat as THREE.Material & { map?: THREE.Texture | null }).map?.dispose();
+        mat.dispose();
+      }
+    });
+  }
+
   protected gameOver(detail: string): void {
     if (this.over) return;
     this.over = true;
@@ -110,16 +157,7 @@ export abstract class ArcadeBase {
   }
 
   protected disposeBase(): void {
-    for (const c of [...this.ctx.stage.world.children]) {
-      this.ctx.stage.world.remove(c);
-      c.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.geometry) m.geometry.dispose();
-        const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-        else mat?.dispose();
-      });
-    }
+    for (const c of [...this.ctx.stage.world.children]) this.discard(c);
     arcadeHud.set({ active: false, over: null, flash: null });
   }
 }

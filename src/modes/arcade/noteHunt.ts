@@ -28,7 +28,7 @@ interface Target {
 
 /** Where crystals appear: near enough to read, far enough for about ten seconds of flight. */
 const SPAWN_Z = 50;
-const RED_KEY: [number, number, number] = [1.6, 0.25, 0.18];
+const RED_KEY: [number, number, number] = linRgb(PALETTE.red, 1);
 const AMBER = linRgb(PALETTE.rightHand, 1.4);
 const COOL = linRgb(PALETTE.leftHand, 1.3);
 
@@ -42,10 +42,12 @@ export class NoteHunt extends ArcadeBase implements ModeController {
   private hits = 0;
   private rand = rng(Date.now() & 0xffff);
   private crystalGeo = new THREE.OctahedronGeometry(0.85, 0);
+  private crystalEdges = new THREE.EdgesGeometry(this.crystalGeo);
   private time = 0;
 
   constructor(ctx: GameCtx, private tier: HuntTier) {
     super(ctx, 'notehunt', 5);
+    this.shared.add(this.crystalGeo).add(this.crystalEdges);
     arcadeHud.set({ prompt: this.promptFor() });
   }
 
@@ -108,7 +110,7 @@ export class NoteHunt extends ArcadeBase implements ModeController {
     // An engraved crystal: paper facets with ink edges (a shade deeper for a black-key note).
     void c;
     const crystal = new THREE.Mesh(this.crystalGeo, new THREE.MeshStandardMaterial({ color: isBlack(midi) ? PALETTE.paper2 : PALETTE.paperBright, roughness: 0.85, flatShading: true }));
-    crystal.add(new THREE.LineSegments(new THREE.EdgesGeometry(this.crystalGeo), new THREE.LineBasicMaterial({ color: PALETTE.ink, toneMapped: false, fog: false })));
+    crystal.add(new THREE.LineSegments(this.crystalEdges, new THREE.LineBasicMaterial({ color: PALETTE.ink, toneMapped: false, fog: false })));
     group.add(crystal);
     const canvas = this.label(midi);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(canvas), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
@@ -123,7 +125,7 @@ export class NoteHunt extends ArcadeBase implements ModeController {
   }
 
   noteOn(e: NoteEvent): void {
-    if (this.over) return;
+    if (this.over || performance.now() < this.readyAt) return;
     const match = (t: Target) => (this.tier === 'names' ? pc(t.midi) === pc(e.midi) : t.midi === e.midi);
     const cands = this.targets.filter(match).sort((a, b) => b.z - a.z);
     const L = this.ctx.stage.layout;
@@ -142,7 +144,7 @@ export class NoteHunt extends ArcadeBase implements ModeController {
     this.ctx.stage.fx.ring(t.group.position.x, t.group.position.y, t.group.position.z, c, 2.4, 0.5, false);
     this.ctx.sfx.shatter();
     this.ctx.stage.kick(0.35);
-    this.ctx.stage.world.remove(t.group);
+    this.discard(t.group);
     this.combo++;
     this.hits++;
     const early = Math.max(0, Math.min(1, -t.z / SPAWN_Z));
@@ -163,6 +165,7 @@ export class NoteHunt extends ArcadeBase implements ModeController {
       if (now > until) this.wrongUntil.delete(m);
       else this.ctx.stage.keyboard.tint(m, RED_KEY[0], RED_KEY[1], RED_KEY[2], 0.8);
     }
+    dt = this.step(dt, now);
     this.time += dt;
     if (!this.over) {
       this.spawnIn -= dt;
@@ -179,8 +182,8 @@ export class NoteHunt extends ArcadeBase implements ModeController {
       t.crystal.rotation.y += t.spin * dt;
       t.crystal.rotation.x += dt * 0.6;
       if (t.z > -0.8 && !this.over) {
-        this.ctx.stage.fx.explode(t.group.position, [1.6, 0.25, 0.18], 60, 0.6);
-        this.ctx.stage.world.remove(t.group);
+        this.ctx.stage.fx.explode(t.group.position, RED_KEY, 60, 0.6);
+        this.discard(t.group);
         this.lives--;
         this.combo = 0;
         this.ctx.sfx.fail();
@@ -203,5 +206,6 @@ export class NoteHunt extends ArcadeBase implements ModeController {
   dispose(): void {
     this.disposeBase();
     this.crystalGeo.dispose();
+    this.crystalEdges.dispose();
   }
 }

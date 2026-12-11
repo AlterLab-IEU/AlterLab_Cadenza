@@ -24,7 +24,7 @@ import type { Song } from '../music/song';
 import { LearnController, learnHud, type LearnConfig, type LearnResults } from '../modes/learn';
 import { DEFAULT_SESSION, SessionController, type SessionConfig } from '../modes/session';
 import { DEFAULT_VOICES } from '../audio/voices';
-import type { ArcadeId } from '../modes/arcade/common';
+import { ArcadeBase, type ArcadeId } from '../modes/arcade/common';
 import { Echo } from '../modes/arcade/echo';
 import { NoteHunt, type HuntTier } from '../modes/arcade/noteHunt';
 import { ChordSiege } from '../modes/arcade/chordSiege';
@@ -32,8 +32,19 @@ import { Updraft } from '../modes/arcade/updraft';
 import type { ScaleId } from '../music/theory';
 import { CalibrateController, calibHud } from '../modes/calibrate';
 import { LessonController } from '../modes/lesson';
+import { COURSE } from '../lessons/course';
+import { markLesson } from '../lessons/progress';
 import type { HandSel } from '../music/song';
 import type { Hand } from '../music/song';
+
+export interface ArcadeOpts {
+  tier?: HuntTier;
+  hints?: boolean;
+  wave?: number;
+  root?: number;
+  scale?: ScaleId;
+  hand?: Hand;
+}
 
 export type Screen = 'boot' | 'home' | 'lessons' | 'lesson' | 'songs' | 'play' | 'results' | 'sessionSetup' | 'session' | 'arcade' | 'arcadePlay' | 'calibrate' | 'settings';
 
@@ -51,8 +62,10 @@ export interface AppState {
   scaleRun: { bestBpm: number; record: boolean } | null;
   /** The lesson a piece was opened from, so its results lead back to the course. */
   fromLesson: string | null;
-  /** The lesson step to come back to after the piece, when there is one. */
+  /** The lesson step to go on to once the piece or the jam is done (null when it was the lesson's last step). */
   lessonResume: number | null;
+  /** The lesson step that opened the piece or the jam: where leaving early leads back to. */
+  lessonStep: number | null;
 }
 
 export const app = createStore<AppState>({
@@ -69,9 +82,12 @@ export const app = createStore<AppState>({
   scaleRun: null,
   fromLesson: null,
   lessonResume: null,
+  lessonStep: null,
 });
 
 let toastId = 0;
+/** Notes to play in a lesson's jam before it counts as done. */
+const SESSION_STEP_NOTES = 12;
 
 export class Game implements GameCtx {
   eng!: AudioEngine;
@@ -85,6 +101,8 @@ export class Game implements GameCtx {
   private fxLayer: HTMLElement;
   private started = false;
   private popCount = 0;
+  private lastArcade: { id: ArcadeId; opts: ArcadeOpts } | null = null;
+  private wake: WakeLockSentinel | null = null;
 
   constructor(canvas: HTMLCanvasElement, fxLayer: HTMLElement) {
     const s = settings.get();
@@ -98,7 +116,11 @@ export class Game implements GameCtx {
     let prev = s;
     settings.subscribe(() => {
       const n = settings.get();
-      if (n.lowNote !== prev.lowNote || n.highNote !== prev.highNote) this.stage.setRange(n.lowNote, n.highNote);
+      if (n.lowNote !== prev.lowNote || n.highNote !== prev.highNote) {
+        this.stage.setRange(n.lowNote, n.highNote);
+        // samples for the keys the new range adds
+        void this.piano?.ensureRange(Math.max(21, n.lowNote - 15), Math.min(108, n.highNote + 15));
+      }
       if (n.quality !== prev.quality) this.stage.setQuality(n.quality);
       if (n.labels !== prev.labels) this.stage.keyboard.setLabels(n.labels);
       if (n.midiInput !== prev.midiInput) this.input.reattach();
@@ -114,6 +136,62 @@ export class Game implements GameCtx {
     });
     this.input.onAction((a, v) => this.onAction(a, v));
     this.input.onPad((p, vel, perf) => this.controller?.pad?.(p, vel, perf));
+    this.input.onDeviceLost((name) => {
+      if (this.autoPause()) this.toast(`${name || 'The keyboard'} was disconnected: paused`);
+    });
+    // Tab is the computer keyboard's sustain pedal only while playing; on menus and cards it moves the focus.
+    app.subscribe(() => {
+      const s = app.get();
+      this.input.tabPedal = (s.screen === 'play' || s.screen === 'session' || s.screen === 'arcadePlay') && s.overlay === 'none';
+    });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') this.autoPause();
+        void this.syncWake();
+      });
+    }
+  }
+
+  /**
+   * Pause what is running because nobody can be playing it (the window is hidden, the keyboard was unplugged).
+   * True when something was paused.
+   */
+  private autoPause(): boolean {
+    const c = this.controller;
+    if (c instanceof LearnController) {
+      if (learnHud.get().paused) return false;
+      c.pause();
+      if (!learnHud.get().paused) return false;
+      if (app.get().overlay === 'none') app.set({ overlay: 'pause' });
+      return true;
+    }
+    if (c instanceof ArcadeBase && !c.paused && !c.isOver) {
+      c.setPaused(true);
+      app.set({ overlay: 'pause' });
+      return true;
+    }
+    return false;
+  }
+
+  /** Keep the display awake while something is being played: MIDI is not input the system counts. */
+  private async syncWake(): Promise<void> {
+    if (typeof navigator === 'undefined' || typeof document === 'undefined' || !('wakeLock' in navigator)) return;
+    const want = this.controller !== null && document.visibilityState === 'visible';
+    try {
+      if (want && !this.wake) {
+        const w = await navigator.wakeLock.request('screen');
+        w.addEventListener('release', () => {
+          if (this.wake === w) this.wake = null;
+        });
+        this.wake = w;
+      } else if (!want && this.wake) {
+        const w = this.wake;
+        this.wake = null;
+        await w.release();
+      }
+    } catch {
+      /* not allowed here (no user gesture yet, battery saver): the display follows the system's timer */
+    }
   }
 
   /** First user gesture: audio, MIDI permission, samples. */
@@ -173,6 +251,7 @@ export class Game implements GameCtx {
       app.set((st) => ({ songs: [...st.songs.filter((x) => x.id !== song.id), song], selected: song.id }));
       const notes = [
         `${song.notes.length} notes`,
+        report.droppedTracks ? `${report.droppedTracks} other track${report.droppedTracks > 1 ? 's' : ''} left out` : '',
         report.shiftOctaves ? `moved ${report.shiftOctaves > 0 ? 'up' : 'down'} ${Math.abs(report.shiftOctaves)} octave${Math.abs(report.shiftOctaves) > 1 ? 's' : ''}` : '',
         report.foldedNotes ? `${report.foldedNotes} notes folded into your range` : '',
       ].filter(Boolean);
@@ -254,6 +333,8 @@ export class Game implements GameCtx {
       }
     }
     if (this.controller) {
+      // a paused game hears nothing: the piano still sounds, the targets do not move
+      if (this.controller instanceof ArcadeBase && this.controller.paused) return;
       if (ev.on) this.controller.noteOn(ev);
       else this.controller.noteOff(ev);
     } else {
@@ -279,6 +360,7 @@ export class Game implements GameCtx {
       }
     }
     else if (a === 'pause' && this.controller instanceof LearnController) this.pauseToggle();
+    else if (a === 'pause' && this.controller instanceof ArcadeBase) this.arcadePauseToggle();
     else this.controller?.action?.(a, v);
   }
 
@@ -305,11 +387,14 @@ export class Game implements GameCtx {
   // ---------- navigation ----------
 
   private setController(c: ModeController | null): void {
+    // leaving a game that is not over keeps its score if it is a best
+    if (this.controller instanceof ArcadeBase) this.controller.quit();
     this.controller?.dispose();
     this.controller = c;
     this.ribbon.clear();
     for (const el of [...this.fxLayer.children]) el.remove();
     this.popCount = 0;
+    void this.syncWake();
   }
 
   go(screen: Screen): void {
@@ -330,14 +415,27 @@ export class Game implements GameCtx {
     return { ...fitted, notes: fitted.notes.map((n, i) => ({ ...n, finger: fingers[i] || undefined })) };
   }
 
-  playSong(cfg: LearnConfig): void {
+  /**
+   * Start a piece. `keepLesson` keeps the way back to the lesson that opened it (a restart, another pass, a Riff
+   * Repeater loop on the same piece); a piece opened from anywhere else starts with none.
+   */
+  playSong(cfg: LearnConfig, keepLesson = false): void {
     const prepared = { ...cfg, song: this.prepare(cfg.song) };
     // The song's band (a jazz tune brings its brushes, upright and electric piano); the groove's own otherwise.
     this.band.setVoices(prepared.song.backing?.voices);
     this.sfx?.select();
-    this.setController(new LearnController(this, prepared, (r) => this.onResults(r)));
+    const c = new LearnController(this, prepared, (r) => this.onResults(r));
+    c.onStall = () => {
+      if (app.get().overlay === 'none') app.set({ overlay: 'pause' });
+      this.toast('Paused while you were away');
+    };
+    this.setController(c);
     if (cfg.song.category !== 'exercise' && !cfg.song.hidden) practised('song', cfg.song.id);
-    app.set({ screen: 'play', overlay: 'none', lastConfig: cfg, results: null, scaleRun: null, fromLesson: null, lessonResume: null });
+    const st = app.get();
+    app.set({
+      screen: 'play', overlay: 'none', lastConfig: cfg, results: null, scaleRun: null,
+      fromLesson: keepLesson ? st.fromLesson : null, lessonResume: keepLesson ? st.lessonResume : null, lessonStep: keepLesson ? st.lessonStep : null,
+    });
   }
 
   private onResults(r: LearnResults): void {
@@ -359,7 +457,10 @@ export class Game implements GameCtx {
       app.set({ scaleRun: r, screen: 'arcade', overlay: 'none' });
       return;
     }
-    this.go(app.get().lastConfig?.scaleRun ? 'arcade' : app.get().fromLesson ? 'lessons' : 'songs');
+    // Leaving a lesson's piece early leads back to the step that opened it, which is still to do.
+    const { fromLesson, lessonStep } = app.get();
+    if (fromLesson && lessonStep !== null) this.startLesson(fromLesson, lessonStep);
+    else this.go(app.get().lastConfig?.scaleRun ? 'arcade' : fromLesson ? 'lessons' : 'songs');
   }
 
   pauseToggle(): void {
@@ -379,7 +480,7 @@ export class Game implements GameCtx {
       this.toast(`Lesson done: ${lesson.title}`);
       this.go('lessons');
     }));
-    app.set({ screen: 'lesson', overlay: 'none' });
+    app.set({ screen: 'lesson', overlay: 'none', fromLesson: null, lessonResume: null, lessonStep: null });
   }
 
   lesson(): LessonController | null {
@@ -387,16 +488,34 @@ export class Game implements GameCtx {
   }
 
   /**
-   * Open a piece from a lesson in Wait mode, so every note waits for the player. With `phrases` it loops just those
+   * Open a piece from a lesson note by note, so every note waits for the player. With `phrases` it loops just those
    * phrases until `passes` clean passes, then shows the results, which lead back to step `resume` of the lesson.
    */
-  playFromLesson(lessonId: string, songId: string, hands: HandSel, speed: number, opts: { phrases?: [number, number]; passes?: number; resume?: number | null } = {}): void {
+  playFromLesson(lessonId: string, songId: string, hands: HandSel, speed: number, opts: { phrases?: [number, number]; passes?: number; resume?: number | null; step?: number | null } = {}): void {
     const song = app.get().songs.find((x) => x.id === songId);
     if (!song) return;
     const last = song.phrases.length - 1;
     const loop = opts.phrases ? { from: Math.min(opts.phrases[0], last), to: Math.min(opts.phrases[1], last) } : null;
     this.playSong({ song, hands, mode: 'wait', fixedPct: 1, speed, loop, accelerator: false, levelUpInLoop: false, metronome: false, lessonPasses: loop ? (opts.passes ?? 2) : undefined });
-    app.set({ fromLesson: lessonId, lessonResume: opts.resume ?? null });
+    app.set({ fromLesson: lessonId, lessonResume: opts.resume ?? null, lessonStep: opts.step ?? null });
+  }
+
+  /**
+   * The piece or the jam a lesson step asked for is done: on to the next step, or, when that step was the last, the
+   * lesson is finished. The step counts when its results come back, not on the click that opened it.
+   */
+  completeLessonStep(): void {
+    const { fromLesson, lessonResume, lessonStep } = app.get();
+    if (!fromLesson) return;
+    if (lessonResume !== null) {
+      this.startLesson(fromLesson, lessonResume);
+      return;
+    }
+    const lesson = COURSE.find((l) => l.id === fromLesson);
+    markLesson(fromLesson, lessonStep ?? (lesson ? lesson.steps.length - 1 : 0), true);
+    this.go('lessons');
+    app.set({ fromLesson: null, lessonResume: null, lessonStep: null });
+    if (lesson) this.toast(`Lesson done: ${lesson.title}`);
   }
 
   learn(): LearnController | null {
@@ -406,27 +525,39 @@ export class Game implements GameCtx {
   startSession(cfg: SessionConfig): void {
     this.sfx?.select();
     this.setController(new SessionController(this, cfg));
-    app.set({ screen: 'session', overlay: 'none', fromLesson: null, lessonResume: null });
+    app.set({ screen: 'session', overlay: 'none', fromLesson: null, lessonResume: null, lessonStep: null });
   }
 
-  /** A jam from a lesson; Esc leads back to step `resume` of the lesson. */
-  sessionFromLesson(lessonId: string, cfg: Partial<SessionConfig>, resume: number | null): void {
+  /** A jam from a lesson; ending it leads on to step `resume` once something has been played, else back to `step`. */
+  sessionFromLesson(lessonId: string, cfg: Partial<SessionConfig>, resume: number | null, step: number | null = null): void {
     this.startSession({ ...DEFAULT_SESSION, ...cfg, voices: { ...DEFAULT_VOICES, ...(cfg.voices ?? {}) } });
-    app.set({ fromLesson: lessonId, lessonResume: resume });
+    app.set({ fromLesson: lessonId, lessonResume: resume, lessonStep: step });
   }
 
-  /** Leave a session: back to the lesson it came from, or to the session setup. */
+  /** Leave a session: on in the lesson it came from, or back to the session setup. */
   endSession(): void {
-    const { fromLesson, lessonResume } = app.get();
-    if (fromLesson && lessonResume !== null) this.startLesson(fromLesson, lessonResume);
-    else this.go(fromLesson ? 'lessons' : 'sessionSetup');
+    const c = this.session();
+    const summary = c?.summary() ?? null;
+    const { fromLesson, lessonStep } = app.get();
+    if (fromLesson) {
+      // a lesson's jam counts once there has been some playing in it
+      if (!c || c.played >= SESSION_STEP_NOTES || lessonStep === null) this.completeLessonStep();
+      else {
+        this.startLesson(fromLesson, lessonStep);
+        this.toast('Play with the band for a little before you move on');
+      }
+      return;
+    }
+    this.go('sessionSetup');
+    if (summary) this.toast(summary);
   }
 
   session(): SessionController | null {
     return this.controller instanceof SessionController ? this.controller : null;
   }
 
-  startArcade(id: ArcadeId, opts: { tier?: HuntTier; hints?: boolean; wave?: number; root?: number; scale?: ScaleId; hand?: Hand }): void {
+  startArcade(id: ArcadeId, opts: ArcadeOpts): void {
+    this.lastArcade = { id, opts };
     this.sfx?.select();
     if (id === 'scalerunner') {
       const song = scaleSong(opts.root ?? 60, opts.scale ?? 'major', 1, 84, opts.hand ?? 'R');
@@ -440,16 +571,22 @@ export class Game implements GameCtx {
     app.set({ screen: 'arcadePlay', arcade: id, overlay: 'none' });
   }
 
+  /** The same game again, with the options it was started with. */
   restartArcade(): void {
-    const id = app.get().arcade;
-    if (!id) return;
-    const c = this.controller;
-    if (c instanceof NoteHunt || c instanceof ChordSiege || c instanceof Updraft) {
-      const tier = (c as unknown as { tier?: HuntTier }).tier;
-      const hints = (c as unknown as { hints?: boolean }).hints;
-      const wave = (c as unknown as { startWave?: number }).startWave;
-      this.startArcade(id, { tier, hints, wave });
-    }
+    const a = this.lastArcade;
+    if (a) this.startArcade(a.id, a.opts);
+  }
+
+  arcade(): ArcadeBase | null {
+    return this.controller instanceof ArcadeBase ? this.controller : null;
+  }
+
+  /** Pause or resume a training game (Esc, Space, the pause pad). A game that is over has nothing to pause. */
+  arcadePauseToggle(): void {
+    const c = this.arcade();
+    if (!c || c.isOver) return;
+    c.setPaused(!c.paused);
+    app.set({ overlay: c.paused ? 'pause' : 'none' });
   }
 
   /** Lowest and highest keys pressed since boot, for range detection in Settings. */

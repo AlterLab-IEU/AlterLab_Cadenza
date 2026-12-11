@@ -137,6 +137,7 @@ export function PlayHud() {
 
 function PauseMenu() {
   const scaleRun = useStore(app, (s) => !!s.lastConfig?.scaleRun);
+  const inLesson = useStore(app, (s) => s.fromLesson !== null);
   return (
     <div className="overlay interactive">
       <div className="panel pause">
@@ -145,8 +146,8 @@ function PauseMenu() {
         <button className="btn primary" autoFocus onClick={() => game().pauseToggle()}>Resume</button>
         {!scaleRun && <button className="btn" onClick={() => app.set({ overlay: 'riff' })}>Riff Repeater…</button>}
         <button className="btn" onClick={() => { game().learn()?.restartPhrase(); app.set({ overlay: 'none' }); }}>Restart this phrase</button>
-        <button className="btn" onClick={() => { const c = app.get().lastConfig; if (c) game().playSong(c); }}>Restart from the top</button>
-        <button className="btn ghost" onClick={() => game().quitSong()}>{scaleRun ? 'End run' : 'Quit to songs'}</button>
+        <button className="btn" onClick={() => { const c = app.get().lastConfig; if (c) game().playSong(c, true); }}>Restart from the top</button>
+        <button className="btn ghost" onClick={() => game().quitSong()}>{scaleRun ? 'End run' : inLesson ? 'Back to the lesson' : 'Quit to songs'}</button>
       </div>
     </div>
   );
@@ -178,15 +179,17 @@ function RiffPanel() {
     }
   };
   const start = () => {
+    // a loop of your own choosing never ends itself the way a lesson's two-pass loop does
     game().playSong({
       ...cfg,
+      lessonPasses: undefined,
       loop: { from, to },
       speed,
       mode: wait ? 'wait' : adaptive ? 'dd' : 'fixed',
       fixedPct: adaptive ? 0 : pct,
       accelerator: accel,
       levelUpInLoop: adaptive,
-    });
+    }, true);
   };
   return (
     <div className="overlay interactive">
@@ -225,7 +228,7 @@ function RiffPanel() {
         </div>
         <div className="row">
           <button className="btn primary" onClick={start} style={{ padding: '13px 26px' }}>Loop it</button>
-          {cfg.loop && <button className="btn" onClick={() => game().playSong({ ...cfg, loop: null, speed: 1, accelerator: false })}>Back to the full song</button>}
+          {cfg.loop && <button className="btn" onClick={() => game().playSong({ ...cfg, lessonPasses: undefined, loop: null, speed: 1, accelerator: false }, true)}>Back to the full song</button>}
         </div>
       </div>
     </div>

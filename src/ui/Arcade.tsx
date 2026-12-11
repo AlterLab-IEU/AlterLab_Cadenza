@@ -87,7 +87,7 @@ export function ArcadeMenu() {
                   <span className="skill">{g.skill}</span>
                   <span className="t">{g.title}</span>
                 </span>
-                <span className="best">{b > 0 ? <><b>{b.toLocaleString('en-GB')}</b><span>best</span></> : <span>new</span>}</span>
+                <span className="best">{b > 0 ? <><b>{b.toLocaleString('en-GB')}</b><span>{id === 'scalerunner' ? 'BPM' : 'best'}</span></> : <span>new</span>}</span>
               </button>
             );
           })}
@@ -104,7 +104,7 @@ export function ArcadeMenu() {
           <div className="controls">{controls[sel]}</div>
           <div className="spread">
             <span className="after">{info.after}</span>
-            <span className="mono muted" style={{ fontSize: 12 }}>Best {best.toLocaleString('en-GB')}</span>
+            <span className="mono muted" style={{ fontSize: 12 }}>{sel === 'scalerunner' ? (best > 0 ? `Best clean run ${best} BPM` : 'No clean run yet') : `Best ${best.toLocaleString('en-GB')}`}</span>
           </div>
           <div className="actions">
             <button className="btn primary" onClick={start[sel]}>Play {info.title}</button>
@@ -137,6 +137,7 @@ function StartCard({ game: id, run, prompt }: { game: ArcadeId; run: number; pro
 
 export function ArcadeHudView() {
   const h = useStore(arcadeHud, (s) => s);
+  const overlay = useStore(app, (s) => s.overlay);
   const listening = h.game === 'echo' && /^Listen/.test(h.prompt);
   return (
     <div className="screen hud">
@@ -204,10 +205,21 @@ export function ArcadeHudView() {
           </div>
         </div>
       )}
+      {overlay === 'pause' && !h.over && (
+        <div className="overlay interactive">
+          <div className="panel pause">
+            <div className="eyebrow">Paused</div>
+            <h2>{h.title}</h2>
+            <button className="btn primary" autoFocus onClick={() => game().arcadePauseToggle()}>Resume</button>
+            <button className="btn" onClick={() => game().restartArcade()}>Start again</button>
+            <button className="btn ghost" onClick={() => game().go('arcade')}>Quit to training</button>
+          </div>
+        </div>
+      )}
       <div className="bottom">
         <div className="bl-row">
           <span />
-          <span><kbd>Esc</kbd> quit</span>
+          <span><kbd>Esc</kbd> pause</span>
         </div>
       </div>
     </div>

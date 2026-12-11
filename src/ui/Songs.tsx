@@ -2,17 +2,20 @@ import { useMemo, useRef, useState } from 'react';
 import { useStore } from '../core/store';
 import { app } from '../game/game';
 import { game } from '../game/instance';
-import { loadSong, resetSong } from '../core/progress';
+import { loadSong, resetSong, songOverall } from '../core/progress';
 import { computeLevels } from '../music/difficulty';
 import { keyFact, meterFact, rangeFact } from '../music/describe';
 import { lessonForSong } from '../lessons/course';
 import { lessonStart } from '../lessons/progress';
 import type { HandSel, Song } from '../music/song';
 import type { LearnMode } from '../modes/learn';
-import { BackButton, Seg, Slider, Stars, Toggle } from './kit';
+import { BackButton, ConfirmButton, Seg, Slider, Stars, Toggle } from './kit';
 import { Incipit } from './Incipit';
 
-const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const fmtTime = (s: number) => {
+  const t = Math.round(s);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
 
 type Filter = 'all' | Song['category'] | 'lesson';
 type Sort = 'book' | 'level' | 'az' | 'recent';
@@ -21,7 +24,7 @@ const LEVEL = ['Beginner', 'Early', 'Intermediate', 'Advanced', 'Concert'];
 const SORTS: Record<Exclude<Sort, 'book'>, (a: Song, b: Song) => number> = {
   level: (a, b) => a.stars - b.stars || a.duration - b.duration,
   az: (a, b) => a.title.localeCompare(b.title),
-  recent: (a, b) => loadSong(b.id, 'both').lastPlayed - loadSong(a.id, 'both').lastPlayed,
+  recent: (a, b) => songOverall(b.id).lastPlayed - songOverall(a.id).lastPlayed,
 };
 
 export function Songs() {
@@ -66,6 +69,10 @@ export function Songs() {
 
   const play = (m: LearnMode) => {
     if (!selected) return;
+    if (m !== 'listen' && hands !== 'both' && !selected.notes.some((n) => n.hand === hands)) {
+      game().toast(`This piece has nothing for the ${hands === 'R' ? 'right' : 'left'} hand: choose the other hand, or both`);
+      return;
+    }
     game().playSong({ song: selected, hands, mode: m, fixedPct: m === 'dd' ? 0 : pct, speed, loop: null, accelerator: false, levelUpInLoop: true, metronome: metro });
   };
 
@@ -186,11 +193,14 @@ export function Songs() {
               <span style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.5 }}>
                 {mode === 'dd' && 'Each phrase starts where you left it and levels up when you play it cleanly. The piano fills in the notes above your level.'}
                 {mode === 'fixed' && 'Every phrase at the same share of the full arrangement.'}
-                {mode === 'wait' && 'The song waits on each note until you find it. No timing pressure.'}
+                {mode === 'wait' && 'The song waits on each note until you find it. No timing pressure, and wrong keys are counted. Practice only: it does not count toward mastery.'}
               </span>
             </div>
             {mode !== 'dd' && <Slider label="Arrangement" min={0} max={1} step={0.05} value={pct} onChange={setPct} format={(v) => (v >= 1 ? 'Full' : `${Math.round(v * 100)}%`)} />}
             <Slider label="Speed" min={0.4} max={1.2} step={0.05} value={speed} onChange={setSpeed} format={(v) => `${Math.round(v * 100)}% · ${Math.round(selected.bpm * v)} BPM`} />
+            {speed < 0.995 && mode !== 'wait' && (
+              <span style={{ fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.5, marginTop: -6 }}>Below tempo, score and mastery count for {Math.round(speed * 100)}%.</span>
+            )}
             <Toggle checked={metro} onChange={setMetro}>Metronome</Toggle>
             <div className="row actions">
               <button className="btn primary" onClick={() => play(mode)} style={{ padding: '13px 26px' }}>Play</button>
@@ -201,8 +211,8 @@ export function Songs() {
                 </button>
               )}
               <span style={{ flex: 1 }} />
-              <button className="btn ghost small" onClick={() => { resetSong(selected.id); bump((x) => x + 1); }}>Reset progress</button>
-              {selected.category === 'imported' && <button className="btn ghost small" onClick={() => void game().removeImported(selected.id)}>Remove</button>}
+              <ConfirmButton label="Reset progress" confirm="Really reset?" hint="Clears this piece's levels and bests" onConfirm={() => { resetSong(selected.id); bump((x) => x + 1); }} />
+              {selected.category === 'imported' && <ConfirmButton label="Remove" confirm="Really?" hint="Removes this imported file" onConfirm={() => void game().removeImported(selected.id)} />}
             </div>
           </div>
         )}

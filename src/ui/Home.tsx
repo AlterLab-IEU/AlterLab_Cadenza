@@ -7,7 +7,8 @@ import { COURSE } from '../lessons/course';
 import { courseProgress } from '../lessons/progress';
 import { PIANO_SOURCES } from '../audio/piano';
 import { practice, streak, week } from '../core/practice';
-import { loadSong } from '../core/progress';
+import { songOverall } from '../core/progress';
+import { settings } from '../core/settings';
 import { lessonStart } from '../lessons/progress';
 import { Incipit } from './Incipit';
 
@@ -65,7 +66,7 @@ function Desk() {
   const lastLesson = last?.kind === 'lesson' ? COURSE.find((l) => l.id === last.id) : undefined;
   let cont: { eyebrow: string; title: string; sub: string; pct: number; go: () => void; cta: string };
   if (lastSong) {
-    const p = loadSong(lastSong.id, 'both');
+    const p = songOverall(lastSong.id);
     cont = {
       eyebrow: 'Continue', title: lastSong.title, sub: `${lastSong.composer} · ${Math.round(p.bestMastery * 100)}% mastered · ${p.plays} ${p.plays === 1 ? 'play' : 'plays'}`,
       pct: p.bestMastery, cta: 'Play', go: () => { app.set({ selected: lastSong.id }); game().go('songs'); },
@@ -126,6 +127,7 @@ function Desk() {
 
 export function Home() {
   const samples = useStore(app, (s) => s.samples);
+  const calibrated = useStore(settings, (s) => s.calibrated);
   const course = useStore(courseProgress, (s) => s);
   const doneCount = COURSE.filter((l) => course.done.includes(l.id)).length;
   const nextLesson = COURSE.find((l) => !course.done.includes(l.id));
@@ -148,6 +150,11 @@ export function Home() {
         </nav>
         <div className="foot">
           <MidiChip />
+          {!calibrated && (
+            <button className="chip-btn" onClick={() => game().go('calibrate')} title="Line up what you hear with what you play: about fifteen seconds">
+              Not calibrated yet: do it once
+            </button>
+          )}
           {!samples.ready && !samples.failed && samples.total > 0 && (
             <span className="chip">
               Piano {Math.round((samples.done / samples.total) * 100)}%

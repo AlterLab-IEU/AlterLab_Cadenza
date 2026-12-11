@@ -13,6 +13,8 @@ interface RawNote {
   dur: number;
   vel: number;
   hand: Hand;
+  /** The written pitch of a note folded into the keyboard's range. */
+  sound?: number;
 }
 
 function fitRange(notes: RawNote[], lo: number, hi: number): { shift: number; folded: number } {
@@ -32,12 +34,12 @@ function fitRange(notes: RawNote[], lo: number, hi: number): { shift: number; fo
   let folded = 0;
   for (const n of notes) {
     n.midi += 12 * bestShift;
-    while (n.midi < lo) {
-      n.midi += 12;
-      folded++;
-    }
-    while (n.midi > hi) {
-      n.midi -= 12;
+    const written = n.midi;
+    while (n.midi < lo) n.midi += 12;
+    while (n.midi > hi) n.midi -= 12;
+    if (n.midi !== written) {
+      // you play the moved key, you hear the written pitch (as built-in pieces do)
+      n.sound = written;
       folded++;
     }
   }
@@ -49,6 +51,8 @@ export interface ImportReport {
   shiftOctaves: number;
   foldedNotes: number;
   droppedDuplicates: number;
+  /** Pitched tracks in the file that were not used (two tracks become the two hands). */
+  droppedTracks: number;
 }
 
 export function songFromMidi(buf: ArrayBuffer, fileName: string, range: [number, number]): { song: Song; report: ImportReport } {
@@ -88,6 +92,7 @@ export function songFromMidi(buf: ArrayBuffer, fileName: string, range: [number,
     const dup = dedup.find((d) => d.midi === n.midi && Math.abs(d.t - n.t) < 0.02);
     if (dup) {
       dup.dur = Math.max(dup.dur, n.dur);
+      if (dup.sound !== undefined && n.sound === undefined) dup.sound = undefined;
       dropped++;
     } else dedup.push(n);
   }
@@ -131,7 +136,9 @@ export function songFromMidi(buf: ArrayBuffer, fileName: string, range: [number,
         break;
       }
     }
-    return { id, midi: n.midi, t: n.t, dur: Math.max(0.05, n.dur), vel: n.vel, hand: n.hand, phrase, tier: 0 };
+    const note: Note = { id, midi: n.midi, t: n.t, dur: Math.max(0.05, n.dur), vel: n.vel, hand: n.hand, phrase, tier: 0 };
+    if (n.sound !== undefined) note.sound = n.sound;
+    return note;
   });
 
   const hist = new Array(12).fill(0);
@@ -163,5 +170,5 @@ export function songFromMidi(buf: ArrayBuffer, fileName: string, range: [number,
   groupPhrasesBySignature(song);
   assignTiers(song);
   song.chordLabels = computeChordLabels(song);
-  return { song, report: { tracksUsed: used, shiftOctaves: shift, foldedNotes: folded, droppedDuplicates: dropped } };
+  return { song, report: { tracksUsed: used, shiftOctaves: shift, foldedNotes: folded, droppedDuplicates: dropped, droppedTracks: tracks.length - used.length } };
 }

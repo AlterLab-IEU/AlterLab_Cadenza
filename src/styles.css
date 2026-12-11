@@ -90,11 +90,18 @@ img { display: block; }
   box-shadow: inset -1px 0 0 var(--rule); transition: background 0.15s, color 0.15s;
 }
 .seg button:last-child { box-shadow: none; }
+/* a set that wraps: an even grid, every cell ruled, so the rows read as one table and not as ragged lines */
+.seg.even { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.seg.even button, .seg.even button:last-child { box-shadow: inset -1px -1px 0 var(--rule); text-align: left; }
 .seg button:hover { color: var(--ivory); background: var(--paper-2); }
 .seg button[aria-pressed='true'] { color: var(--paper-bright); background: var(--ivory); }
 
 .field { display: grid; gap: 9px; }
 .field > .label, .field > label, .label { font: 600 12.5px/1 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--red-deep); }
+.hint { font: 400 12.5px/1.5 var(--sans); color: var(--ink-2); }
+/* a destructive button once armed: red pencil until it is pressed again or left */
+.btn.armed, .btn.armed:hover { color: var(--red-deep); box-shadow: inset 0 0 0 1.25px var(--red); text-decoration: none; background: var(--paper-bright); }
+.results-note { margin: 0; font: italic 400 15px/1.4 var(--serif); color: var(--ink-2); }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .spread { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
@@ -137,7 +144,8 @@ kbd { font: 600 12.5px var(--sans); padding: 2px 6px 3px; border-radius: 3px; co
 .boot { display: grid; place-items: center; background: radial-gradient(ellipse 60% 50% at 50% 46%, rgba(246, 242, 233, 0.96), rgba(246, 242, 233, 0.7) 70%, rgba(246, 242, 233, 0.4)); }
 .boot .inner { text-align: center; animation: rise 0.9s var(--ease); transform: translateY(-5vh); display: grid; justify-items: center; gap: 6px; }
 .tagline { font: italic 400 21px/1.4 var(--serif); color: var(--ink); margin: 14px 0 34px; }
-.boot .hint { margin-top: 22px; font-size: 12.5px; color: var(--ink-2); }
+/* on a slip of paper: the keyboard runs behind this line and plain text was lost against the black keys */
+.boot .hint { margin-top: 22px; padding: 7px 14px; border-radius: 999px; font: 500 12.5px var(--sans); color: var(--ink); background: rgba(251, 248, 241, 0.94); box-shadow: inset 0 0 0 1px var(--rule); }
 .boot .rule { width: 220px; height: 0; border-top: 1px solid var(--ivory); border-bottom: 3px solid var(--ivory); padding-top: 2px; margin: 18px 0 0; }
 
 .home { display: grid; grid-template-columns: minmax(360px, 520px) 1fr; gap: 4vw; padding: 5vh 5vw 4.5vh; background: linear-gradient(90deg, rgba(246, 242, 233, 0.97) 0%, rgba(246, 242, 233, 0.9) 38%, rgba(246, 242, 233, 0.66) 100%); }
@@ -236,10 +244,12 @@ kbd { font: 600 12.5px var(--sans); padding: 2px 6px 3px; border-radius: 3px; co
 .hud .meta { display: flex; gap: 14px; justify-content: flex-end; align-items: center; margin-top: 10px; font: 500 13px var(--sans); font-feature-settings: 'tnum'; color: var(--ink); }
 .hud .bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 5vh 3vw 2.2vh; background: linear-gradient(180deg, rgba(246, 242, 233, 0), rgba(246, 242, 233, 0.94) 46%); }
 .phrases { display: flex; gap: 2px; height: 30px; align-items: flex-end; }
-.phrases .cell .nm { position: absolute; left: 8px; right: 6px; top: 50%; transform: translateY(-50%); font: italic 500 13.5px/1 var(--serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: clip; pointer-events: none; text-shadow: 0 0 3px var(--paper-bright), 0 0 3px var(--paper-bright); }
+/* the name sits on its own slip of paper: a phrase at full level is hatched edge to edge, and ink on hatching cannot be read */
+.phrases .cell .nm { position: absolute; left: 3px; max-width: calc(100% - 6px); top: 50%; transform: translateY(-50%); z-index: 1; padding: 3px 6px 4px 5px; font: italic 500 13.5px/1 var(--serif); color: var(--ink); background: var(--paper-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .phrases .cell.cur .nm { color: var(--ivory); font-weight: 600; }
 .hud .bl-row .clock { margin-right: 14px; font: 500 12.5px var(--mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; color: var(--ink); }
-.phrases .cell { position: relative; height: 100%; background: var(--paper-bright); box-shadow: inset 0 0 0 1px var(--rule-2); overflow: hidden; min-width: 4px; }
+/* isolate: the name slip's z-index stays inside its cell, under the pause card's veil */
+.phrases .cell { position: relative; isolation: isolate; height: 100%; background: var(--paper-bright); box-shadow: inset 0 0 0 1px var(--rule-2); overflow: hidden; min-width: 4px; }
 .phrases .cell > i { position: absolute; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--ink-soft) 0 1.2px, transparent 1.2px 4px); transition: height 0.6s var(--ease); }
 .phrases .cell.cur { box-shadow: inset 0 0 0 1.5px var(--ivory); }
 .phrases .cell.cur::after { content: ''; position: absolute; left: 20%; right: 20%; bottom: 0; height: 2px; background: var(--red); }
@@ -420,6 +430,11 @@ kbd { font: 600 12.5px var(--sans); padding: 2px 6px 3px; border-radius: 3px; co
   .settings .panel { padding: 24px 22px; overflow: auto; min-height: 0; }
   .settings .seg button { padding: 9px 9px 10px; font-size: 11.5px; letter-spacing: 0.05em; white-space: nowrap; }
 }
+/* a setting's choices fill its row in equal cells, instead of two narrow ones and a long last one */
+.settings .seg { display: flex; flex-wrap: nowrap; }
+.settings .seg button { flex: 1 1 0; min-width: 0; text-align: center; }
+.settings .field.data { padding-top: 16px; border-top: 1px solid var(--rule); }
+.settings .field .field { gap: 9px; }
 .bind { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; font-size: 13.5px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
 .note-big { font: italic 500 44px/1 var(--serif); color: var(--ivory); }
 

@@ -27,6 +27,8 @@ export interface StripView {
 }
 
 const G = {
+  pedal: '\uE650',
+  pedalUp: '\uE655',
   gClef: '',
   fClef: '',
   brace: '',
@@ -214,7 +216,9 @@ export class ScoreStrip {
     const rc = P.reach;
     const above = Math.max(3.4, rc.aboveT / 2 + 3);
     const gap = Math.max(5, (rc.belowT + rc.aboveB) / 2 + 2.4);
-    const below = Math.max(3.4, rc.belowB / 2 + 2.6);
+    // a piece with pedalling gets a row of its own under the bar numbers and the fingering
+    const pedal = v.from === undefined ? v.song.pedal ?? [] : [];
+    const below = Math.max(3.4, rc.belowB / 2 + 2.6) + (pedal.length ? 1.9 : 0);
     const units = above + 4 + gap + 4 + below;
     // an incipit is a small engraving: it may go finer than the play screen's 5 px space to fit both staves
     const sp = Math.max(v.from !== undefined ? 3 : 5, Math.min(9, h / units));
@@ -288,6 +292,13 @@ export class ScoreStrip {
       g.fillText(den, cx - wd / 2, mid);
     }
 
+    // Everything after the system is engraved inside the staff: a note or its duration line running off the right
+    // end of the five lines is cut where they end.
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, w - 12, h);
+    g.clip();
+
     // barlines and bar numbers
     const beats = v.song.beats;
     g.font = `italic 560 ${Math.round(sp * 1.6)}px "EB Garamond Variable", Garamond, serif`;
@@ -319,6 +330,21 @@ export class ScoreStrip {
       g.fillText(d.glyph, xOf(d.t) - sp, trebleTop + sp * (4 + gap * 0.6));
     }
     g.globalAlpha = 1;
+
+    // pedalling under the bass staff, as in an edition: Ped. where the foot goes down, the star where it comes up
+    if (pedal.length) {
+      g.font = font(sp * 2.8);
+      g.globalAlpha = 0.78;
+      const py = bassTop + sp * (4 + below - 0.45);
+      for (const [d, u] of pedal) {
+        if (u < tFrom || d > tTo) continue;
+        const xd = xOf(d) + sp * 0.6;
+        if (xd >= left) g.fillText(G.pedal, xd, py);
+        const xu = xOf(u) - sp * 2.4;
+        if (xu >= left && xu > xd + sp * 3.6) g.fillText(G.pedalUp, xu, py);
+      }
+      g.globalAlpha = 1;
+    }
 
     // notes, chord by chord
     const notes = v.song.notes;
@@ -439,6 +465,7 @@ export class ScoreStrip {
       }
     }
     g.globalAlpha = 1;
+    g.restore();
 
     if (still) return;
     // playhead: red pencil

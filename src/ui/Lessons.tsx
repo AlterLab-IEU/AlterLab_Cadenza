@@ -8,7 +8,7 @@ import { game } from '../game/instance';
 import { COURSE, GLOSSARY, type Lesson, type Step } from '../lessons/course';
 import { courseProgress, lessonStart, resetCourse } from '../lessons/progress';
 import { lessonHud } from '../modes/lesson';
-import { BackButton } from './kit';
+import { BackButton, ConfirmButton } from './kit';
 import { DynamicsFigure, HandFigure, KeysFigure, RhythmFigure, StaffFigure, ValuesFigure } from './figures';
 
 /** Lower-case Roman numerals for lesson numbers (1 to 39). */
@@ -68,17 +68,17 @@ export function LessonsMenu() {
             </section>
           ))}
           {doneCount > 0 && (
-            <button className="btn ghost small" style={{ marginTop: 18 }} onClick={() => resetCourse()}>
-              Start the course again
-            </button>
+            <div style={{ marginTop: 18 }}>
+              <ConfirmButton label="Start the course again" confirm="Really start again?" hint="Clears every lesson's progress" onConfirm={() => resetCourse()} />
+            </div>
           )}
         </div>
         <aside className="side">
           <div className="panel note">
             <div className="eyebrow">Before you start</div>
-            <p>Connect your MIDI keyboard and allow MIDI when Chrome asks. The keys on screen and below can be clicked too.</p>
+            <p>Connect your MIDI keyboard and allow MIDI when Chrome asks. The keyboards drawn in the lessons can be clicked too.</p>
             <p>
-              No keyboard? The computer keys play: <kbd>A</kbd> is middle C, the row <kbd>A</kbd>–<kbd>K</kbd> the white keys, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black keys.
+              No keyboard? The computer keys play: <kbd>A</kbd> is middle C, the row <kbd>A</kbd>–<kbd>K</kbd> the white keys, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> the black keys.{' '}
               <kbd>Z</kbd> and <kbd>X</kbd> move an octave. Hold <kbd>Alt</kbd> to play softly, <kbd>Shift</kbd> to play loud.
             </p>
             <p>Press the sustain pedal, <kbd>Enter</kbd> or <kbd>→</kbd> to turn the page once a step is done.</p>
@@ -231,13 +231,18 @@ export function LessonView() {
                 Start over
               </button>
             )}
+            {(t?.kind === 'session' || t?.kind === 'song') && !last && (
+              <button className="btn ghost" onClick={() => ctl.next()} title="Go on without playing this step">
+                Skip
+              </button>
+            )}
             {t?.kind === 'session' ? (
               <button
                 className="btn primary"
                 onClick={() => {
+                  // the step counts when the jam has been played, not on this click
                   const resume = hud.step + 1 < lesson.steps.length ? hud.step + 1 : null;
-                  ctl.next();
-                  game().sessionFromLesson(lesson.id, t.preset, resume);
+                  game().sessionFromLesson(lesson.id, t.preset, resume, hud.step);
                 }}
               >
                 Count the band in
@@ -246,9 +251,9 @@ export function LessonView() {
               <button
                 className="btn primary"
                 onClick={() => {
+                  // the step counts when the piece's results come back, not on this click
                   const resume = hud.step + 1 < lesson.steps.length ? hud.step + 1 : null;
-                  ctl.next();
-                  game().playFromLesson(lesson.id, t.songId, t.hands, t.speed, { phrases: t.phrases, passes: t.passes, resume });
+                  game().playFromLesson(lesson.id, t.songId, t.hands, t.speed, { phrases: t.phrases, passes: t.passes, resume, step: hud.step });
                 }}
               >
                 {t.phrases ? 'Practise it' : 'Play it'}

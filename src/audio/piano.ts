@@ -60,6 +60,7 @@ export class Piano {
   loaded = 0;
   total = 0;
   ready = false;
+  private base = '';
 
   constructor(private eng: AudioEngine) {
     this.outs = { player: eng.pianoBus, assist: eng.assistBus };
@@ -79,13 +80,26 @@ export class Piano {
       for (const [m, f] of manifest.find((m) => m.name === def.name)?.samples ?? []) files.set(m, f);
       return { name: def.name, files, buffers: new Map(), rms: new Map(), samples: [] };
     });
+    this.base = base;
+    await this.fetchRange(lo, hi, onProgress);
+    return this.ready;
+  }
+
+  /** After the keyboard range changes: fetch the samples the new keys need (the ones in memory stay). */
+  async ensureRange(lo: number, hi: number): Promise<void> {
+    if (!this.base || !this.ready) return;
+    await this.fetchRange(lo, hi);
+  }
+
+  private async fetchRange(lo: number, hi: number, onProgress?: (done: number, total: number) => void): Promise<void> {
+    const base = this.base;
     const jobs: { layer: Layer; midi: number; file: string }[] = [];
     for (const name of LOAD_ORDER) {
       const L = this.layers.find((l) => l.name === name);
       if (!L) continue;
       const all = thinSamples([...L.files.keys()].sort((a, b) => a - b));
       const need = all.filter((m, i) => (all[i + 1] ?? Infinity) >= lo && (all[i - 1] ?? -Infinity) <= hi);
-      for (const m of need) jobs.push({ layer: L, midi: m, file: L.files.get(m) as string });
+      for (const m of need) if (!L.buffers.has(m)) jobs.push({ layer: L, midi: m, file: L.files.get(m) as string });
     }
     this.total = jobs.length;
     this.loaded = 0;
@@ -109,7 +123,6 @@ export class Piano {
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));
-    return this.ready;
   }
 
   /** Memory taken by the decoded samples, in bytes. */

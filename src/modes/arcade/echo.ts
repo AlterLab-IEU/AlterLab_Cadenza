@@ -4,7 +4,7 @@
 
 import type { GameCtx, ModeController } from '../../game/context';
 import type { NoteEvent } from '../../input/hub';
-import { ArcadeBase, arcadeHud } from './common';
+import { ArcadeBase, READY_MS, arcadeHud } from './common';
 import { PALETTE } from '../../core/palette';
 import { linRgb, rng } from '../../core/math';
 import { Ribbon } from '../../game/ribbon';
@@ -63,7 +63,22 @@ export class Echo extends ArcadeBase implements ModeController {
   constructor(ctx: GameCtx) {
     super(ctx, 'echo', 3);
     arcadeHud.set({ prompt: 'Listen, then play it back by ear', slots: null });
-    this.phaseUntil = performance.now() + 900;
+    // the first phrase waits for the start card to go: it must be heard, not talked over
+    this.phaseUntil = performance.now() + READY_MS + 300;
+  }
+
+  /** A pause stops the phrase mid-air; on resume the same phrase is played again from its first note. */
+  protected onPause(): void {
+    this.ctx.piano.allOff('assist');
+    this.lit = [];
+    this.replay = this.phrase.length > 0;
+    this.phase = 'pause';
+    this.phaseUntil = Infinity;
+    arcadeHud.set({ prompt: 'Paused' });
+  }
+
+  protected onResume(): void {
+    this.phaseUntil = performance.now() + 600;
   }
 
   private beat(): number {
