@@ -18,7 +18,7 @@ if errorlevel 1 (
   echo The build failed. Starting the last good build instead.
 )
 rem Chrome opens two seconds from now, once the server below is listening.
-start "" /min cmd /c "timeout /t 2 /nobreak >nul & start chrome --new-window http://localhost:5230"
+start "" /min cmd /c "ping -n 3 127.0.0.1 >nul & start chrome --new-window http://localhost:5230"
 call pnpm exec vite preview --host localhost --port 5230 --strictPort
 if errorlevel 1 (
   echo.
