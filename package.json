@@ -1,0 +1,34 @@
+{
+  "name": "cadenza",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Cadenza: a piano learning game with a 3D note highway, dynamic difficulty, riff repeater, a session band that follows you, and training games. AlterLab R&D.",
+  "scripts": {
+    "setup": "node scripts/setup-assets.mjs",
+    "predev": "node scripts/setup-assets.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5231 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/eb-garamond": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource/bravura": "^5.3.1",
+    "@tonejs/midi": "^2.0.28",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

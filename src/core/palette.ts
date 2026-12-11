@@ -1,0 +1,35 @@
+// Cadenza's look: Urtext. An engraved edition on warm paper, black ink, and a teacher's red and blue pencil.
+// Nothing glows. Feedback is pencil, hands differ by shape (right solid, left open) as well as by ink.
+
+export const PALETTE = {
+  paper: '#F6F2E9',
+  paper2: '#EFE9DC',
+  paperShade: '#E6DFCF',
+  paperBright: '#FBF8F1',
+  ink: '#1B1A17',
+  inkSoft: '#4A4740',
+  sepia: '#5A3E2B',
+  graphite: '#646057',
+  rule: '#CFC6B3',
+  octave: '#8E8676',
+  red: '#C2362B',
+  redDeep: '#9A2A22',
+  blue: '#2F5DA8',
+  blueWash: '#DCE5F2',
+  // Older names still used by a few call sites, mapped onto the edition.
+  lacquer: '#F6F2E9',
+  lacquer2: '#EFE9DC',
+  ivory: '#1B1A17',
+  ivoryKey: '#FBF8F1',
+  ebony: '#1B1A17',
+  brass: '#9A2A22',
+  brassHi: '#C2362B',
+  brassLo: '#6E6A61',
+  felt: '#C2362B',
+  feltHi: '#C2362B',
+  feltLo: '#9A2A22',
+  verdigris: '#2F5DA8',
+  rightHand: '#1B1A17',
+  leftHand: '#5A3E2B',
+  fog: '#F6F2E9',
+} as const;

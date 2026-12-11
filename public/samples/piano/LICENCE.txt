@@ -1,0 +1,7 @@
+Splendid Grand Piano
+
+Public domain samples by AKAI: a Steinway sampled in four velocity layers, released into the public domain by Akai in 2000.
+Mapped to SFZ format by kinwie: https://github.com/sfzinstruments/SplendidGrandPiano
+("we just ask to explicitly put a note that it's derived from this sfz instrument": these files are derived from it).
+Converted to ogg (Opus) and m4a (AAC) by smpldsnds: https://github.com/smpldsnds/sfzinstruments-splendid-grand-piano
+Copied here unchanged for Podium by scripts/tools/v50-piano-samples.mjs (smplr 1.0.0); SHA-256 of each file in manifest.json.

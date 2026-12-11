@@ -1,0 +1,7 @@
+Salamander Grand Piano V3
+Yamaha C5 grand piano, sampled by Alexander Holm.
+Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/
+Retuned version by Markus Fiedler. SFZ reconstruction by kinwie: https://github.com/sfzinstruments/SalamanderGrandPiano
+
+Changes made for Cadenza (scripts/build-piano.py): four of the sixteen velocity layers (v6, v10, v12, v15), each
+sample started 1 ms before its hammer, retuned, trimmed, peak-normalised and converted to Ogg Vorbis.

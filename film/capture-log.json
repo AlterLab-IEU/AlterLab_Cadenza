@@ -1,0 +1,153 @@
+{
+ "takes": {
+  "songs": {
+   "frames": 1296,
+   "seconds": 22.1,
+   "fps": 58.7,
+   "events": 10
+  },
+  "play_dd": {
+   "frames": 6171,
+   "seconds": 103.5,
+   "fps": 59.6,
+   "events": 3
+  },
+  "play_full": {
+   "frames": 6180,
+   "seconds": 103.5,
+   "fps": 59.7,
+   "events": 3
+  },
+  "lessons": {
+   "frames": 4377,
+   "seconds": 73.5,
+   "fps": 59.5,
+   "events": 16
+  },
+  "games": {
+   "frames": 4903,
+   "seconds": 82.3,
+   "fps": 59.6,
+   "events": 6
+  },
+  "session": {
+   "frames": 2043,
+   "seconds": 34.4,
+   "fps": 59.3,
+   "events": 10
+  },
+  "home": {
+   "frames": 479,
+   "seconds": 8.3,
+   "fps": 57.6,
+   "events": 1
+  }
+ },
+ "errors": [],
+ "checks": {
+  "play_dd": {
+   "score": 40785,
+   "accuracy": 1,
+   "mastery": 0.12101910828025478,
+   "bestStreak": 95,
+   "levelUps": 11,
+   "counts": {
+    "perfect": 95,
+    "great": 0,
+    "good": 0,
+    "miss": 0
+   }
+  },
+  "play_full": {
+   "score": 389527,
+   "accuracy": 1,
+   "mastery": 1,
+   "bestStreak": 785,
+   "levelUps": 0,
+   "counts": {
+    "perfect": 785,
+    "great": 0,
+    "good": 0,
+    "miss": 0
+   }
+  },
+  "lesson:keyboard:1": "pcs done=true msg=Found them all.",
+  "lesson:alphabet:2": "sequence done=true msg=That is the one.",
+  "lesson:staff:2": "read done=true msg=You are reading music.",
+  "lesson:staff:4": "read done=true msg=You are reading music.",
+  "lesson:scales:1": "sequence done=true msg=All in order. Well played.",
+  "lesson:chords:1": "chord done=true msg=C minor.",
+  "lesson:dynamics:0": "read",
+  "lesson:values:1": "read",
+  "lesson:piece-gymnopedie:0": "read",
+  "lesson:piece-gymnopedie:1": "chord done=true msg=Gmaj7.",
+  "lesson:piece-k545:1": "sequence done=true msg=All in order. Well played.",
+  "lesson:piece-fur-elise:2": "sequence done=true msg=All in order. Well played.",
+  "lesson:improv-first-solo:0": "pcs done=true msg=Found them all.",
+  "lesson:improv-first-solo:2": "rhythm done=true msg=8 of 8 right on the beat.",
+  "lesson:improv-blues:3": "chord done=true msg=A7.",
+  "game:notehunt": {
+   "score": 775,
+   "combo": 5,
+   "hits": 5
+  },
+  "game:chordsiege": {
+   "score": 116,
+   "combo": 1,
+   "hits": 1
+  },
+  "game:updraft": {
+   "score": 360,
+   "combo": 3,
+   "hits": 3
+  },
+  "game:scalerunner": {
+   "score": 2131.5360000000896,
+   "combo": null,
+   "hits": null
+  },
+  "game:echo": {
+   "score": 2150,
+   "combo": 10,
+   "hits": 5
+  },
+  "trade": [
+   {
+    "phase": "none",
+    "last": null
+   },
+   {
+    "phase": "call",
+    "last": null
+   },
+   {
+    "phase": "answer",
+    "last": null
+   },
+   {
+    "phase": "call",
+    "last": 70
+   },
+   {
+    "phase": "answer",
+    "last": 70
+   },
+   {
+    "phase": "call",
+    "last": 64
+   },
+   {
+    "phase": "answer",
+    "last": 64
+   },
+   {
+    "phase": "call",
+    "last": 100
+   },
+   {
+    "phase": "answer",
+    "last": 100
+   }
+  ]
+ }
+}

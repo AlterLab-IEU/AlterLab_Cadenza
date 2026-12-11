@@ -1,0 +1,452 @@
+// Session Mode: jam with a band that follows you. Pick a key, a scale and a groove; the scale glows on the keys,
+// what you play streams away down the highway, and the band listens: your left hand steers the chords, your
+// touch sets how hard they play, rests drop them to a breakdown, and a new key moves them with you.
+
+import type { GameCtx, ModeController } from '../game/context';
+import type { NoteEvent } from '../input/hub';
+import type { ActionId } from '../core/settings';
+import { settings } from '../core/settings';
+import { createStore } from '../core/store';
+import { linRgb } from '../core/math';
+import { PALETTE } from '../core/palette';
+import { Ribbon } from '../game/ribbon';
+import { SessionBrain, type BandState } from './sessionBrain';
+import { GROOVES, type GrooveId } from '../audio/grooves';
+import { SCALES, pc, respell, type ChordSym, type RootSpeller, type ScaleId } from '../music/theory';
+import { keyForScale, keySpeller, scaleTonicName } from '../music/keys';
+import type { DrumVoice } from '../audio/band';
+import { BASS_NAMES, DEFAULT_VOICES, KEYS_NAMES, KIT_NAMES, type BandVoices } from '../audio/voices';
+import { makeCall, scoreAnswer, type AnswerScore, type CallNote } from './trade';
+
+export interface SessionConfig {
+  key: number;
+  scale: ScaleId;
+  style: GrooveId;
+  bpm: number;
+  drums: boolean;
+  bass: boolean;
+  pad: boolean;
+  followChords: boolean;
+  followKey: boolean;
+  followDynamics: boolean;
+  /** The band's four slots: kit, bass, keys and a second comping instrument (or none). */
+  voices: BandVoices;
+  /** Trade with the band: its piano plays two bars, you answer in the next two. */
+  trade?: boolean;
+}
+
+export const DEFAULT_SESSION: SessionConfig = {
+  key: 9,
+  scale: 'minPent',
+  style: 'pop',
+  bpm: 96,
+  drums: true,
+  bass: true,
+  pad: true,
+  followChords: true,
+  followKey: false,
+  followDynamics: true,
+  voices: { ...DEFAULT_VOICES },
+};
+
+export interface SessionPreset {
+  id: string;
+  name: string;
+  blurb: string;
+  cfg: Partial<SessionConfig>;
+}
+
+/** One-touch bands, as Rocksmith's Session Mode offers: pick a band, then play. */
+export const SESSION_PRESETS: SessionPreset[] = [
+  {
+    id: 'jazztrio',
+    name: 'Jazz trio',
+    blurb: 'Brushes, upright bass and electric piano on a ii-V-I in F. Swing it.',
+    cfg: { key: 5, scale: 'major', style: 'swing', bpm: 132, drums: true, bass: true, pad: true, voices: { kit: 'brushes', bass: 'upright', keys: 'rhodes', comp: 'none' } },
+  },
+  {
+    id: 'organtrio',
+    name: 'Organ trio',
+    blurb: 'A B♭ jazz blues: organ through a rotor, archtop guitar on four, sticks on the ride.',
+    cfg: { key: 10, scale: 'bebopDom', style: 'swing', bpm: 120, drums: true, bass: true, pad: true, voices: { kit: 'studio', bass: 'upright', keys: 'organ', comp: 'guitar' } },
+  },
+  {
+    id: 'waltz',
+    name: 'Jazz waltz',
+    blurb: 'Three to the bar in D dorian, vibraphone and brushes.',
+    cfg: { key: 2, scale: 'dorian', style: 'jazzwaltz', bpm: 150, drums: true, bass: true, pad: true, voices: { kit: 'brushes', bass: 'upright', keys: 'vibes', comp: 'none' } },
+  },
+  {
+    id: 'bossa',
+    name: 'Bossa',
+    blurb: 'Cross-stick clave, upright bass, nylon-ish guitar and Rhodes in D dorian.',
+    cfg: { key: 2, scale: 'dorian', style: 'bossa', bpm: 128, drums: true, bass: true, pad: true, voices: { kit: 'studio', bass: 'upright', keys: 'rhodes', comp: 'guitar' } },
+  },
+  {
+    id: 'pop',
+    name: 'Pop band',
+    blurb: 'Studio kit, electric bass and a synth pad in A minor pentatonic.',
+    cfg: { key: 9, scale: 'minPent', style: 'pop', bpm: 96, drums: true, bass: true, pad: true, voices: { ...DEFAULT_VOICES } },
+  },
+  {
+    id: 'trade',
+    name: 'Trade with the band',
+    blurb: 'A blues in A with brushes at an easy 100. The piano plays two bars, you answer two; each answer is read back.',
+    cfg: { key: 9, scale: 'blues', style: 'swing', bpm: 100, drums: true, bass: true, pad: true, trade: true, voices: { kit: 'brushes', bass: 'upright', keys: 'rhodes', comp: 'none' } },
+  },
+];
+
+export interface SessionHud {
+  active: boolean;
+  keyName: string;
+  scaleName: string;
+  chord: string;
+  chordSource: 'you' | 'band';
+  state: BandState;
+  intensity: number;
+  bpm: number;
+  bar: number;
+  beat: number;
+  inScale: number;
+  style: string;
+  muted: boolean;
+  /** Beats per bar (3 for the jazz waltz). */
+  beats: number;
+  /** The band's line-up, for the HUD. */
+  lineup: string;
+  /** The chord coming next, spelled in the key. */
+  next: string;
+  /** Trading: whose turn, how many bars of it are left, and the last answer read back. */
+  trade: { phase: 'call' | 'answer'; barsLeft: number; last: AnswerScore | null; count: number; avg: number } | null;
+}
+
+export const sessionHud = createStore<SessionHud>({
+  active: false, keyName: '', scaleName: '', chord: '', chordSource: 'band', state: 'waiting', intensity: 0, bpm: 0,
+  bar: 0, beat: 0, inScale: 1, style: '', muted: false, beats: 4, lineup: '', next: '', trade: null,
+});
+
+const PAD_DRUMS: Record<number, DrumVoice> = {
+  36: 'kick', 37: 'rim', 38: 'snare', 39: 'clap', 40: 'snare', 41: 'tomLo', 42: 'hat', 43: 'tomLo', 44: 'hat',
+  45: 'tomMid', 46: 'openhat', 47: 'tomMid', 48: 'tomHi', 49: 'crash', 50: 'tomHi', 51: 'ride',
+};
+
+export class SessionController implements ModeController {
+  readonly kind = 'session';
+  private brain: SessionBrain;
+  private ribbon = new Ribbon();
+  private timer: number;
+  private start: number;
+  private beatSec: number;
+  private nextBeat = 0;
+  private beatQueue: { at: number; bar: boolean; beat: number; barIndex: number }[] = [];
+  private chordQueue: { at: number; name: string; you: boolean }[] = [];
+  private bandQueue: { at: number; part: 'drums' | 'bass' | 'pad'; v: number }[] = [];
+  private beatLines: { perf: number; bar: boolean }[] = [];
+  private chordTrail: { perf: number; name: string; you: boolean }[] = [];
+  private lastChord = '';
+  private hudAt = 0;
+  private muted = false;
+  private recent: { perf: number; midi: number }[] = [];
+  private colors: { inScale: [number, number, number]; out: [number, number, number]; root: [number, number, number]; chord: [number, number, number] };
+  private bar = 0;
+  private beat = 0;
+  private barIndexNow = 0;
+  // trading
+  private call: { notes: CallNote[]; startAt: number; answerAt: number; endAt: number; endChord: ChordSym } | null = null;
+  private answer: { t: number; midi: number }[] = [];
+  private trades: AnswerScore[] = [];
+  private lastAnswer: AnswerScore | null = null;
+  private rnd = (() => {
+    let x = 0x9e3779b9;
+    return () => {
+      x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+      return ((x >>> 0) % 100000) / 100000;
+    };
+  })();
+  private bpb: number;
+  private lineup: string;
+
+  constructor(private ctx: GameCtx, private cfg: SessionConfig) {
+    this.brain = new SessionBrain({
+      key: cfg.key, scale: cfg.scale, followChords: cfg.followChords, followKey: cfg.followKey, followDynamics: cfg.followDynamics, split: 60,
+      style: cfg.style, steady: !!cfg.trade,
+    });
+    this.beatSec = 60 / cfg.bpm;
+    this.bpb = GROOVES[cfg.style].beats ?? 4;
+    const v = { ...DEFAULT_VOICES, ...cfg.voices };
+    ctx.band.setVoices(v);
+    this.lineup = [
+      cfg.drums ? KIT_NAMES[v.kit] : null,
+      cfg.bass ? BASS_NAMES[v.bass] : null,
+      cfg.pad ? KEYS_NAMES[v.keys] : null,
+      cfg.pad && v.comp !== 'none' ? KEYS_NAMES[v.comp] : null,
+    ].filter(Boolean).join(' · ');
+    this.start = ctx.eng.now + 0.25;
+    const s = settings.get();
+    // Urtext: notes in the scale in ink, the key note rubricated in red, notes outside the scale in graphite.
+    this.colors = { inScale: linRgb(s.rightColor, 1), out: linRgb(PALETTE.graphite, 1), root: linRgb(PALETTE.red, 1), chord: linRgb(PALETTE.blue, 1) };
+    ctx.band.onHit = (part, when, v) => this.bandQueue.push({ at: when, part, v });
+    ctx.stage.env.showBand(true);
+    ctx.stage.setCameraMode('session');
+    ctx.stage.focusAll();
+    this.timer = window.setInterval(() => this.schedule(), 25);
+    this.pushHud();
+  }
+
+  private schedule(): void {
+    const eng = this.ctx.eng;
+    const horizon = eng.now + 0.12;
+    while (this.start + this.nextBeat * this.beatSec < horizon) {
+      const idx = this.nextBeat++;
+      const at = this.start + idx * this.beatSec;
+      const barIndex = Math.floor(idx / this.bpb);
+      const beatInBar = idx % this.bpb;
+      const band = this.ctx.band;
+      if (beatInBar === 0 && this.cfg.trade && barIndex % 4 === 0) this.startCall(at, barIndex);
+      if (beatInBar === 0) {
+        const d = this.brain.decideBar(at, this.beatSec * this.bpb, barIndex);
+        if (d.keyChange) {
+          this.ctx.toast(`The band moves to ${d.keyChange.name}`);
+          this.ctx.sfx.levelUp();
+        }
+        if (!this.muted) {
+          if (d.state === 'playing') {
+            band.scheduleBar({ start: at, beatSec: this.beatSec, style: this.cfg.style, intensity: d.intensity, chords: [null, null, null, null], drums: this.cfg.drums, bass: false, pad: false, fill: d.fill, crash: d.crash });
+          } else if (d.state === 'breakdown' && this.cfg.drums) {
+            band.scheduleBar({ start: at, beatSec: this.beatSec, style: this.cfg.style, intensity: 0.08, chords: [null, null, null, null], drums: true, bass: false, pad: false, fill: false, crash: false });
+          } else if (this.cfg.drums) {
+            // Waiting: the hi-hat keeps the time (on two and four in swing, every beat otherwise).
+            const swing = GROOVES[this.cfg.style].feel === 'swing8';
+            for (let k = 0; k < this.bpb; k++) {
+              if (swing && k % 2 === 0) continue;
+              band.drum('hat', at + k * this.beatSec, k === 0 ? 0.32 : 0.22);
+            }
+          }
+        }
+      }
+      const chord = this.brain.chordForBeat(at, this.beatSec, barIndex, beatInBar);
+      if (!this.muted) {
+        const st = this.brain.state;
+        band.scheduleBeat({
+          start: at, beatSec: this.beatSec, style: this.cfg.style, intensity: this.brain.intensity, chord, beat: beatInBar,
+          bass: this.cfg.bass && st === 'playing', pad: this.cfg.pad && st !== 'waiting',
+          next: this.brain.peekChord(barIndex, beatInBar),
+        });
+      }
+      this.beatQueue.push({ at, bar: beatInBar === 0, beat: beatInBar, barIndex });
+      const shown = this.inKey(chord);
+      if (shown !== this.lastChord) {
+        this.lastChord = shown;
+        this.chordQueue.push({ at, name: shown, you: this.brain.chordSource === 'you' });
+      }
+    }
+  }
+
+  /** Score the last answer, then schedule the band's next two-bar call on the assist piano. */
+  private startCall(at: number, barIndex: number): void {
+    if (this.call) this.finishAnswer();
+    const scale = [...this.brain.scalePcs];
+    const keyPc = pc(this.brain.cfg.key);
+    const center = 60 + ((keyPc + 12 - 0) % 12) + (keyPc > 5 ? 0 : 12);
+    const notes = makeCall({
+      chordAt: (bar, beat) => this.brain.progressionChord(barIndex + bar, beat),
+      bpb: this.bpb,
+      scale,
+      center,
+      swung: GROOVES[this.cfg.style].feel === 'swing8',
+      rnd: this.rnd,
+    });
+    for (const n of notes) this.ctx.piano.noteOn(n.midi, 84, 'assist', at + n.beat * this.beatSec, n.dur * this.beatSec);
+    const barSec = this.bpb * this.beatSec;
+    this.call = { notes, startAt: at, answerAt: at + 2 * barSec, endAt: at + 4 * barSec, endChord: this.brain.progressionChord(barIndex + 3, this.bpb - 1) };
+    this.answer = [];
+  }
+
+  private finishAnswer(): void {
+    const c = this.call;
+    if (!c) return;
+    const scale = [...this.brain.scalePcs];
+    const ans = this.answer.map((a) => ({ beat: (a.t - c.answerAt) / this.beatSec, midi: a.midi }));
+    const sc = scoreAnswer(c.notes, ans, scale, c.endChord);
+    this.lastAnswer = sc;
+    if (sc.notes > 0) this.trades.push(sc);
+    if (sc.score >= 85) this.ctx.sfx.levelUp();
+    this.call = null;
+  }
+
+  noteOn(e: NoteEvent): void {
+    const t = this.ctx.eng.heardAt(e.perf);
+    this.brain.noteOn(t, e.midi, e.vel);
+    // an answer counts from a little before its first beat to the end of its second bar
+    if (this.call && t >= this.call.answerAt - 0.12 && t < this.call.endAt - 0.05) this.answer.push({ t, midi: e.midi });
+    const set = this.brain.scalePcs;
+    const root = pc(e.midi) === pc(this.brain.cfg.key);
+    const c = root ? this.colors.root : set.has(pc(e.midi)) ? this.colors.inScale : this.colors.out;
+    this.ribbon.add(e.midi, e.perf, e.vel, c);
+    this.recent.push({ perf: e.perf, midi: e.midi });
+    if (this.recent.length > 64) this.recent.shift();
+    const L = this.ctx.stage.layout;
+    if (L.inRange(e.midi)) this.ctx.stage.fx.burst(L.x(e.midi), 0.5, 0.05, c, 8 + Math.round(e.vel / 10), 0.5 + e.vel / 200);
+  }
+
+  noteOff(e: NoteEvent): void {
+    this.brain.noteOff(e.midi);
+    this.ribbon.release(e.midi, e.perf);
+  }
+
+  pad(p: number, vel: number): void {
+    const v = PAD_DRUMS[p];
+    if (v) this.ctx.band.drum(v, 0, vel / 127);
+  }
+
+  action(a: ActionId, value: number): void {
+    if (a === 'bandIntensity') this.brain.manualIntensity = value;
+    if (a === 'pause') {
+      this.muted = !this.muted;
+      if (this.muted) this.ctx.band.stopAll();
+      this.pushHud();
+    }
+  }
+
+  toggleMute(): void {
+    this.action('pause', 0);
+  }
+
+  private speller: RootSpeller | null = null;
+  private spellerFor = '';
+  /** A chord's name spelled in the session's key: E♭7 and A♭ in B♭, G♯m and D♯ in E. */
+  private inKey(ch: ChordSym): string {
+    const id = `${this.brain.cfg.key}:${this.brain.cfg.scale}`;
+    if (id !== this.spellerFor || !this.speller) {
+      this.speller = keySpeller(keyForScale(this.brain.cfg.key, this.brain.cfg.scale));
+      this.spellerFor = id;
+    }
+    return respell(ch, this.speller).name;
+  }
+
+  private pushHud(): void {
+    const ch = this.brain.chord;
+    sessionHud.set({
+      active: true,
+      keyName: scaleTonicName(this.brain.cfg.key, this.brain.cfg.scale),
+      scaleName: SCALES[this.brain.cfg.scale].name,
+      chord: this.inKey(ch),
+      chordSource: this.brain.chordSource,
+      state: this.brain.state,
+      intensity: this.brain.intensity,
+      bpm: this.cfg.bpm,
+      bar: this.bar,
+      beat: this.beat,
+      inScale: this.brain.inScale(),
+      style: GROOVES[this.cfg.style].name,
+      muted: this.muted,
+      beats: this.bpb,
+      lineup: this.lineup,
+      next: this.inKey(this.brain.chordSource === 'you' ? this.brain.chord : this.brain.progressionChord(this.barIndexNow + 1, 0)),
+      trade: this.cfg.trade ? this.tradeHud() : null,
+    });
+  }
+
+  private tradeHud(): SessionHud['trade'] {
+    const heard = this.ctx.eng.heardAt(performance.now());
+    const c = this.call;
+    const barSec = this.bpb * this.beatSec;
+    let phase: 'call' | 'answer' = 'call';
+    let barsLeft = 2;
+    if (c) {
+      if (heard >= c.answerAt) {
+        phase = 'answer';
+        barsLeft = Math.max(1, Math.ceil((c.endAt - heard) / barSec - 1e-6));
+      } else barsLeft = Math.max(1, Math.ceil((c.answerAt - heard) / barSec - 1e-6));
+    }
+    const n = this.trades.length;
+    return { phase, barsLeft, last: this.lastAnswer, count: n, avg: n ? Math.round(this.trades.reduce((a, t) => a + t.score, 0) / n) : 0 };
+  }
+
+  update(dt: number, now: number): void {
+    const { stage, eng } = this.ctx;
+    eng.refresh();
+    const heard = eng.heardAt(now);
+    while (this.beatQueue.length && this.beatQueue[0].at <= heard) {
+      const b = this.beatQueue.shift()!;
+      stage.beat(b.bar ? 1 : 0.5);
+      this.beatLines.push({ perf: now, bar: b.bar });
+      this.beat = b.beat + 1;
+      this.barIndexNow = b.barIndex;
+      if (b.bar) this.bar++;
+    }
+    while (this.chordQueue.length && this.chordQueue[0].at <= heard) {
+      const c = this.chordQueue.shift()!;
+      this.chordTrail.push({ perf: now, name: c.name, you: c.you });
+    }
+    this.bandQueue.sort((a, b) => a.at - b.at);
+    while (this.bandQueue.length && this.bandQueue[0].at <= heard) {
+      const h = this.bandQueue.shift()!;
+      stage.env.bandHit(h.part, h.v);
+    }
+
+    const speed = settings.get().noteSpeed * 0.85;
+    this.ribbon.draw(stage, now, speed);
+    this.beatLines = this.beatLines.filter((b) => now - b.perf < 6000);
+    for (const b of this.beatLines) stage.highway.pushBeat(-((now - b.perf) / 1000) * speed, b.bar ? 0.85 : 0.3);
+    this.chordTrail = this.chordTrail.filter((c) => now - c.perf < 6500);
+    for (const c of this.chordTrail) {
+      const z = -((now - c.perf) / 1000) * speed - 1;
+      stage.labels.push(c.name, 0, 3.4, z, 1.6, Math.max(0, 1 - (now - c.perf) / 6500), c.you ? PALETTE.ivory : PALETTE.brassHi);
+    }
+
+    // the scale lives on the keys and the lanes
+    const L = stage.layout;
+    const set = this.brain.scalePcs;
+    const rootPc = pc(this.brain.cfg.key);
+    const a = this.colors.inScale;
+    for (const k of L.keys) {
+      const p = pc(k.midi);
+      if (p === rootPc) {
+        stage.highway.setLane(k.midi, a[0], a[1], a[2], 0.22);
+        stage.keyboard.tint(k.midi, a[0], a[1], a[2], 0.2);
+      } else if (set.has(p)) {
+        stage.highway.setLane(k.midi, 0.9, 0.85, 0.75, 0.07);
+        stage.keyboard.tint(k.midi, a[0], a[1], a[2], 0.06);
+      }
+    }
+    // the chord's own notes in blue pencil: the safest places to land
+    const tones = new Set(this.brain.chord.tones.map((t) => ((t % 12) + 12) % 12));
+    const bl = this.colors.chord;
+    for (const k of L.keys) {
+      if (tones.has(pc(k.midi)) && pc(k.midi) !== rootPc) {
+        stage.keyboard.tint(k.midi, bl[0], bl[1], bl[2], 0.16);
+        stage.highway.setLane(k.midi, bl[0], bl[1], bl[2], 0.08);
+      }
+    }
+    for (const [m, vel] of this.ctx.input.held) {
+      if (!L.inRange(m)) continue;
+      const inS = set.has(pc(m));
+      const c = pc(m) === rootPc ? this.colors.root : inS ? a : this.colors.out;
+      stage.keyboard.tint(m, c[0], c[1], c[2], 0.9);
+      stage.highway.setLane(m, c[0], c[1], c[2], 0.5 + 0.5 * (vel / 127));
+    }
+
+    this.recent = this.recent.filter((r) => now - r.perf < 5000);
+    if (this.recent.length >= 3) {
+      const ms = this.recent.map((r) => r.midi);
+      stage.focus(Math.min(...ms) - 4, Math.max(...ms) + 4, 26);
+    } else stage.focusAll();
+    stage.setEnergy(this.brain.state === 'playing' ? this.brain.intensity : 0.1);
+
+    if (now - this.hudAt > 100) {
+      this.hudAt = now;
+      this.pushHud();
+    }
+    void dt;
+  }
+
+  dispose(): void {
+    window.clearInterval(this.timer);
+    this.ctx.band.stopAll();
+    this.ctx.band.onHit = null;
+    this.ctx.band.setVoices(undefined);
+    this.ctx.stage.env.showBand(false);
+    sessionHud.set({ active: false });
+  }
+}
