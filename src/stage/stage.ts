@@ -66,6 +66,11 @@ export class Stage {
   private v2 = new THREE.Vector3();
   /** Accessibility: no shake, no aberration flares, no camera sway. */
   reduceMotion = false;
+  /**
+   * The camera never moves: no orbit on the menus, no sway, no shake, no following the hands. The whole keyboard
+   * stays framed, and a change of view (menu, song, game) is a cut, not a move.
+   */
+  lockCamera = false;
 
   constructor(canvas: HTMLCanvasElement, lo: number, hi: number, quality: Quality) {
     this.quality = quality;
@@ -120,6 +125,7 @@ export class Stage {
 
   /** Frame a MIDI range on the keyboard (the camera eases there). */
   focus(lo: number, hi: number, minSpan = 15): void {
+    if (this.lockCamera) return this.focusAll();
     const xl = this.layout.x(Math.max(this.layout.lo, lo));
     const xh = this.layout.x(Math.min(this.layout.hi, hi));
     const span = Math.max(minSpan, xh - xl + 5);
@@ -145,7 +151,7 @@ export class Stage {
   }
 
   shake(a: number): void {
-    if (!this.reduceMotion) this.shakeAmt = Math.min(1, this.shakeAmt + a);
+    if (!this.reduceMotion && !this.lockCamera) this.shakeAmt = Math.min(1, this.shakeAmt + a);
   }
 
   kick(a: number): void {
@@ -228,21 +234,29 @@ export class Stage {
   private updateCamera(dt: number): void {
     // The training games use a longer lens from further back: the far end of the highway sits higher in the frame
     // and targets lose less size with distance, so they can be read the moment they appear.
+    const still = this.lockCamera;
     const fovT = this.mode === 'arcade' ? ARCADE_FOV : BASE_FOV;
     if (Math.abs(this.camera.fov - fovT) > 0.01) {
-      this.camera.fov = Math.abs(this.camera.fov - fovT) < 0.02 ? fovT : damp(this.camera.fov, fovT, 3, dt);
+      this.camera.fov = still || Math.abs(this.camera.fov - fovT) < 0.02 ? fovT : damp(this.camera.fov, fovT, 3, dt);
       this.camera.updateProjectionMatrix();
       this.fx.setScale((this.viewH * this.dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))));
     }
-    this.cx = damp(this.cx, this.targetCx, 2.2, dt);
-    this.span = damp(this.span, this.targetSpan, 1.6, dt);
+    if (still) {
+      // held on the whole keyboard, whatever was framed when the lock went on or the range changed
+      this.focusAll();
+      this.cx = this.targetCx;
+      this.span = this.targetSpan;
+    } else {
+      this.cx = damp(this.cx, this.targetCx, 2.2, dt);
+      this.span = damp(this.span, this.targetSpan, 1.6, dt);
+    }
     const s = this.span;
     const pos = this.v1;
     const look = this.v2;
-    const t = this.reduceMotion ? 0 : this.time;
+    const t = this.reduceMotion || still ? 0 : this.time;
     if (this.mode === 'orbit') {
-      this.orbitT += dt * (this.reduceMotion ? 0.015 : 0.05);
-      const a = Math.sin(this.orbitT) * 0.55;
+      if (!still) this.orbitT += dt * (this.reduceMotion ? 0.015 : 0.05);
+      const a = still ? 0 : Math.sin(this.orbitT) * 0.55;
       const r = 24;
       pos.set(Math.sin(a) * r, 6.5 + Math.sin(t * 0.13) * 0.8, 6 + Math.cos(a) * r);
       look.set(Math.sin(a) * 4, 0.5, -10);
@@ -260,12 +274,18 @@ export class Stage {
         look.set(this.cx, 0.55, -s * 0.18);
       }
     }
-    this.camPos.x = damp(this.camPos.x, pos.x, 3, dt);
-    this.camPos.y = damp(this.camPos.y, pos.y, 3, dt);
-    this.camPos.z = damp(this.camPos.z, pos.z, 3, dt);
-    this.camLook.x = damp(this.camLook.x, look.x, 3, dt);
-    this.camLook.y = damp(this.camLook.y, look.y, 3, dt);
-    this.camLook.z = damp(this.camLook.z, look.z, 3, dt);
+    if (still) {
+      this.camPos.copy(pos);
+      this.camLook.copy(look);
+      this.shakeAmt = 0;
+    } else {
+      this.camPos.x = damp(this.camPos.x, pos.x, 3, dt);
+      this.camPos.y = damp(this.camPos.y, pos.y, 3, dt);
+      this.camPos.z = damp(this.camPos.z, pos.z, 3, dt);
+      this.camLook.x = damp(this.camLook.x, look.x, 3, dt);
+      this.camLook.y = damp(this.camLook.y, look.y, 3, dt);
+      this.camLook.z = damp(this.camLook.z, look.z, 3, dt);
+    }
     this.shakeAmt *= Math.exp(-dt * 8);
     const sh = this.shakeAmt * 0.18;
     this.camera.position.set(this.camPos.x + (Math.random() - 0.5) * sh, this.camPos.y + (Math.random() - 0.5) * sh, this.camPos.z);

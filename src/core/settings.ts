@@ -51,6 +51,8 @@ export interface Settings {
   rightColor: string;
   relaxedTiming: boolean;
   reduceMotion: boolean;
+  /** The camera holds still: no orbit, sway, shake or following the hands; the whole keyboard stays in view. */
+  lockCamera: boolean;
   /** Fingering numbers beside the notes and on the staff. */
   fingering: boolean;
   /** The grand staff above the highway that follows the playhead. */
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rightColor: '#1B1A17',
   relaxedTiming: false,
   reduceMotion: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+  lockCamera: false,
   fingering: true,
   staff: true,
 };

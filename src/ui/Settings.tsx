@@ -146,6 +146,7 @@ export function SettingsScreen() {
           <Toggle checked={s.fingering} onChange={(v) => set({ fingering: v })}>Fingering numbers beside the notes and on the staff</Toggle>
           <Toggle checked={s.relaxedTiming} onChange={(v) => set({ relaxedTiming: v })}>Relaxed timing: every window 50% wider</Toggle>
           <Toggle checked={s.reduceMotion} onChange={(v) => set({ reduceMotion: v })}>Reduce motion: no camera sway</Toggle>
+          <Toggle checked={s.lockCamera} onChange={(v) => set({ lockCamera: v })}>No camera movement: the whole keyboard stays in view</Toggle>
           <div className="row">
             <label className="field" style={{ gap: 6 }}>
               <span className="label">Right hand ink</span>

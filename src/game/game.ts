@@ -110,6 +110,7 @@ export class Game implements GameCtx {
     this.stage = new Stage(canvas, s.lowNote, s.highNote, s.quality);
     this.stage.keyboard.setLabels(s.labels);
     this.stage.reduceMotion = s.reduceMotion;
+    this.stage.lockCamera = s.lockCamera;
     this.stage.setCameraMode('orbit');
     this.stage.start((dt, now) => this.frame(dt, now));
     app.set({ songs: [...builtinSongs()] });
@@ -125,6 +126,7 @@ export class Game implements GameCtx {
       if (n.labels !== prev.labels) this.stage.keyboard.setLabels(n.labels);
       if (n.midiInput !== prev.midiInput) this.input.reattach();
       this.stage.reduceMotion = n.reduceMotion;
+      this.stage.lockCamera = n.lockCamera;
       if (this.eng) this.eng.setVolumes(n);
       prev = n;
     });
