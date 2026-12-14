@@ -56,7 +56,7 @@ function useShortcuts() {
           e.preventDefault();
           if (st.overlay !== 'riff') g.pauseToggle();
         } else if (e.code === 'KeyR' && st.overlay === 'none') g.learn()?.restartPhrase();
-        else if (e.code === 'KeyQ') {
+        else if (e.code === 'KeyQ' && !st.lastConfig?.tandem) {
           if (!learnHud.get().paused) g.learn()?.togglePause();
           app.set({ overlay: 'riff' });
         } else if (e.code === 'Minus') g.learn()?.setSpeed(learnHud.get().speed - 0.05);

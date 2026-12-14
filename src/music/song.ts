@@ -94,6 +94,10 @@ export interface Song {
   writtenMeter?: Meter;
   /** Built in but not listed in the library. */
   hidden?: boolean;
+  /** Bar numbers start again every this many bars (a set of exercises in one song); a bar that comes out as 0 has none. */
+  barCycle?: number;
+  /** Notes a third of two, one or half a beat long are engraved as triplets, with a 3 (a swung piece leaves this off). */
+  tuplets?: boolean;
   backing?: Backing;
   /** A written chord chart for a piece without a band (the band's chart lives in `backing`). */
   chart?: Backing['chords'];
@@ -181,4 +185,5 @@ export function chordAt(b: Backing, t: number): ChordSym | null {
 }
 
 /** The number printed over bar `index` (0-based in the beat grid). */
-export const barNumber = (song: Song, index: number): number => index + song.barBase;
+export const barNumber = (song: Pick<Song, 'barBase' | 'barCycle'>, index: number): number =>
+  song.barCycle ? (index + song.barBase) % song.barCycle : index + song.barBase;

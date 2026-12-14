@@ -10,27 +10,33 @@ import { GLYPH, type Level } from '../music/dynamics';
 import type { Hand } from '../music/song';
 import { BackButton, Seg, Toggle } from './kit';
 import { Art } from './art';
+import { TandemPicker } from './Tandem';
+import { tandemCleared, tandemNext } from '../modes/tandem';
+import { RUNGS } from '../music/tandem';
 
-/** The order of the training list: reading, harmony, touch, technique, ear. */
-const GAMES: ArcadeId[] = ['notehunt', 'chordsiege', 'updraft', 'scalerunner', 'echo'];
+/** The order of the training list: reading, harmony, touch, technique, the two hands, ear. */
+const GAMES: ArcadeId[] = ['notehunt', 'chordsiege', 'updraft', 'scalerunner', 'tandem', 'echo'];
 
 const CARD_ART: Record<ArcadeId, [string, string]> = {
   notehunt: ['game-notehunt', '♩'],
   chordsiege: ['game-chordsiege', '♮'],
   updraft: ['game-updraft', 'ƒ'],
   scalerunner: ['game-scalerunner', '♯'],
+  tandem: ['game-tandem', '♫'],
   echo: ['game-echo', '♪'],
 };
 
 export function ArcadeMenu() {
   const scaleRun = useStore(app, (s) => s.scaleRun);
+  const tandemRun = useStore(app, (s) => s.tandemRun);
+  const [rung, setRung] = useState(tandemNext);
   const [tier, setTier] = useState<HuntTier>('names');
   const [hints, setHints] = useState(false);
   const [wave, setWave] = useState(1);
   const [root, setRoot] = useState(0);
   const [scale, setScale] = useState<ScaleId>('major');
   const [hand, setHand] = useState<Hand>('R');
-  const [sel, setSel] = useState<ArcadeId>('notehunt');
+  const [sel, setSel] = useState<ArcadeId>(() => (app.get().arcade === 'tandem' ? 'tandem' : 'notehunt'));
   const controls: Record<ArcadeId, React.ReactNode> = {
     notehunt: (
       <Seg value={tier} onChange={setTier} label="Tier" options={[{ value: 'lanes', label: 'In lane' }, { value: 'names', label: 'Names' }, { value: 'octaves', label: 'With octave' }, { value: 'staff', label: 'On the staff' }]} />
@@ -53,6 +59,7 @@ export function ArcadeMenu() {
         <Seg value={hand} onChange={setHand} label="Hand" options={[{ value: 'R', label: 'Right' }, { value: 'L', label: 'Left' }]} />
       </>
     ),
+    tandem: <TandemPicker rung={rung} onChange={setRung} />,
     echo: <p className="note">Three lives. The first levels light the keys as they sound; after that it is your ears alone.</p>,
   };
   const start: Record<ArcadeId, () => void> = {
@@ -60,10 +67,13 @@ export function ArcadeMenu() {
     chordsiege: () => game().startArcade('chordsiege', { hints, wave }),
     updraft: () => game().startArcade('updraft', {}),
     scalerunner: () => game().startArcade('scalerunner', { root: (hand === 'R' ? 60 : 48) + root, scale, hand }),
+    tandem: () => game().startArcade('tandem', { rung }),
     echo: () => game().startArcade('echo', {}),
   };
   const info = ARCADE_INFO[sel];
-  const best = arcadeBest(sel);
+  // Tandem's number is the rungs cleared, read from the ladder; the other games keep a best score
+  const bestOf = (id: ArcadeId): number => (id === 'tandem' ? tandemCleared().filter(Boolean).length : arcadeBest(id));
+  const best = bestOf(sel);
   return (
     <div className="page interactive">
       <div className="page-head">
@@ -74,12 +84,18 @@ export function ArcadeMenu() {
         {scaleRun && (
           <span className="chip">Last Scale Runner: best clean tempo {scaleRun.bestBpm || '—'} BPM{scaleRun.record ? ' · new record' : ''}</span>
         )}
+        {tandemRun && (
+          <span className="chip">
+            {tandemRun.finished ? 'Tandem: the whole ladder cleared' : `Last Tandem: ${tandemRun.cleared} rung${tandemRun.cleared === 1 ? '' : 's'} cleared, stopped on ${RUNGS[tandemRun.rung].title}${tandemRun.bpm ? ` at ${tandemRun.bpm} BPM` : ''}`}
+            {tandemRun.record ? ' · new best' : ''}
+          </span>
+        )}
       </div>
       <div className="training">
         <div className="game-list" role="listbox" aria-label="Games">
           {GAMES.map((id) => {
             const g = ARCADE_INFO[id];
-            const b = arcadeBest(id);
+            const b = bestOf(id);
             return (
               <button key={id} role="option" aria-selected={sel === id} className="game-row" onClick={() => { game().sfx?.tick(); setSel(id); }} onDoubleClick={start[id]}>
                 <Art name={CARD_ART[id][0]} fallback={CARD_ART[id][1]} className="art" />
@@ -87,7 +103,7 @@ export function ArcadeMenu() {
                   <span className="skill">{g.skill}</span>
                   <span className="t">{g.title}</span>
                 </span>
-                <span className="best">{b > 0 ? <><b>{b.toLocaleString('en-GB')}</b><span>{id === 'scalerunner' ? 'BPM' : 'best'}</span></> : <span>new</span>}</span>
+                <span className="best">{b > 0 ? <><b>{b.toLocaleString('en-GB')}</b><span>{id === 'scalerunner' ? 'BPM' : id === 'tandem' ? `of ${RUNGS.length}` : 'best'}</span></> : <span>new</span>}</span>
               </button>
             );
           })}
@@ -104,7 +120,7 @@ export function ArcadeMenu() {
           <div className="controls">{controls[sel]}</div>
           <div className="spread">
             <span className="after">{info.after}</span>
-            <span className="mono muted" style={{ fontSize: 12 }}>{sel === 'scalerunner' ? (best > 0 ? `Best clean run ${best} BPM` : 'No clean run yet') : `Best ${best.toLocaleString('en-GB')}`}</span>
+            <span className="mono muted" style={{ fontSize: 12 }}>{sel === 'scalerunner' ? (best > 0 ? `Best clean run ${best} BPM` : 'No clean run yet') : sel === 'tandem' ? `${best} of ${RUNGS.length} rungs cleared` : `Best ${best.toLocaleString('en-GB')}`}</span>
           </div>
           <div className="actions">
             <button className="btn primary" onClick={start[sel]}>Play {info.title}</button>

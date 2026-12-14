@@ -8,6 +8,7 @@ import { game } from '../game/instance';
 import { learnHud } from '../modes/learn';
 import { Seg, Slider, Toggle } from './kit';
 import { artUrl } from './art';
+import { TandemCard, TandemCoach, TandemCue, TandemLadder, TandemLine } from './Tandem';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -74,16 +75,18 @@ export function PlayHud() {
   const h = useStore(learnHud, (s) => s);
   const overlay = useStore(app, (s) => s.overlay);
   const scaleRun = useStore(app, (s) => !!s.lastConfig?.scaleRun);
+  const tandem = useStore(app, (s) => !!s.lastConfig?.tandem);
   const modeLabel = h.mode === 'dd' ? 'Dynamic difficulty' : h.mode === 'fixed' ? 'Fixed level' : h.mode === 'wait' ? 'Note by note' : 'Listening';
   const staff = useStore(settings, (s) => s.staff);
   const dur = useStore(app, (s) => s.lastConfig?.song.duration ?? 0);
   return (
-    <div className="screen hud" style={{ ['--strip' as string]: staff ? 'clamp(150px, 21vh, 210px)' : '0px' }}>
+    <div className={`screen hud${tandem ? ' tandem' : ''}`} style={{ ['--strip' as string]: staff ? 'clamp(150px, 21vh, 210px)' : '0px' }}>
       {staff && <StaffStrip />}
       <div className="tl">
         <div className="title">{h.title}</div>
-        <div className="sub">{h.subtitle}</div>
+        <div className="sub">{tandem ? <TandemCue /> : h.subtitle}</div>
         {h.section && <div className="section">◆ {h.section}</div>}
+        {tandem && <TandemCard />}
       </div>
       {h.chord && (
         <div className="chordname">
@@ -91,16 +94,18 @@ export function PlayHud() {
         </div>
       )}
       <div className="tr">
-        <div className="score">{scaleRun ? `${h.bpm}` : Math.round(h.score).toLocaleString('en-GB')}</div>
-        {scaleRun && <div className="eyebrow" style={{ marginTop: 2 }}>BPM</div>}
-        <div className="meta">
-          {h.streak > 2 && <span className="mono">{h.streak} streak</span>}
-          <span className="mono">{Math.round(h.acc * 100)}%</span>
-          <span className={`mult m${h.mult}`}>×{h.mult}</span>
-        </div>
+        <div className="score">{scaleRun || tandem ? `${h.bpm}` : Math.round(h.score).toLocaleString('en-GB')}</div>
+        {(scaleRun || tandem) && <div className="eyebrow" style={{ marginTop: 2 }}>BPM</div>}
+        {tandem ? <TandemCoach /> : (
+          <div className="meta">
+            {h.streak > 2 && <span className="mono">{h.streak} streak</span>}
+            <span className="mono">{Math.round(h.acc * 100)}%</span>
+            <span className={`mult m${h.mult}`}>×{h.mult}</span>
+          </div>
+        )}
       </div>
       {h.banner && (
-        <div key={h.banner.id} className={`banner ${h.banner.kind}`}>
+        <div key={`banner-${h.banner.id}`} className={`banner ${h.banner.kind}`}>
           {(h.banner.kind === 'up' || h.banner.kind === 'clean') && artUrl(h.banner.kind === 'up' ? 'badge-levelup' : 'badge-mastered') && (
             <img src={artUrl(h.banner.kind === 'up' ? 'badge-levelup' : 'badge-mastered') ?? ''} alt="" />
           )}
@@ -109,23 +114,31 @@ export function PlayHud() {
         </div>
       )}
       {h.countdown !== null && h.countdown > 0 && overlay === 'none' && (
-        <div key={h.countdown} className="countdown">
+        <div key={`count-${h.countdown}`} className="countdown">
           {h.countdown}
         </div>
       )}
       {h.waiting && <div className="waiting">Waiting for you</div>}
       <div className="bottom">
-        <PhraseStrip loopFrom={h.loop?.from} loopTo={h.loop?.to} />
+        {tandem ? <TandemLadder /> : <PhraseStrip loopFrom={h.loop?.from} loopTo={h.loop?.to} />}
         <div className="progress"><i style={{ width: `${h.progress * 100}%` }} /></div>
         <div className="bl-row" style={{ alignItems: 'flex-end' }}>
-          <span>
-            <span className="clock">{clock(h.progress * dur)} / {clock(dur)}</span>
-            {modeLabel} · {h.hands === 'both' ? 'both hands' : h.hands === 'R' ? 'right hand' : 'left hand'} · {Math.round(h.speed * 100)}%
-            {h.loop && ` · Riff Repeater pass ${h.loop.pass}${h.loop.lastAcc !== null ? ` · last ${Math.round(h.loop.lastAcc * 100)}%` : ''}`}
-          </span>
-          <span>
-            <kbd>Space</kbd> pause · <kbd>R</kbd> restart phrase · <kbd>Q</kbd> Riff Repeater · <kbd>-</kbd> <kbd>=</kbd> speed
-          </span>
+          {tandem ? <TandemLine pass={h.loop?.pass} /> : (
+            <span>
+              <span className="clock">{clock(h.progress * dur)} / {clock(dur)}</span>
+              {modeLabel} · {h.hands === 'both' ? 'both hands' : h.hands === 'R' ? 'right hand' : 'left hand'} · {Math.round(h.speed * 100)}%
+              {h.loop && ` · Riff Repeater pass ${h.loop.pass}${h.loop.lastAcc !== null ? ` · last ${Math.round(h.loop.lastAcc * 100)}%` : ''}`}
+            </span>
+          )}
+          {tandem ? (
+            <span>
+              <kbd>Space</kbd> pause · <kbd>R</kbd> this pass again · <kbd>-</kbd> <kbd>=</kbd> tempo
+            </span>
+          ) : (
+            <span>
+              <kbd>Space</kbd> pause · <kbd>R</kbd> restart phrase · <kbd>Q</kbd> Riff Repeater · <kbd>-</kbd> <kbd>=</kbd> speed
+            </span>
+          )}
           {h.mode !== 'listen' && <TouchMeter />}
         </div>
       </div>
@@ -138,6 +151,22 @@ export function PlayHud() {
 function PauseMenu() {
   const scaleRun = useStore(app, (s) => !!s.lastConfig?.scaleRun);
   const inLesson = useStore(app, (s) => s.fromLesson !== null);
+  const tandem = useStore(app, (s) => !!s.lastConfig?.tandem);
+  if (tandem) {
+    // the coach owns the loop here: no Riff Repeater, and a restart is a restart of the rung
+    return (
+      <div className="overlay interactive">
+        <div className="panel pause">
+          <div className="eyebrow">Paused</div>
+          <h2>Tandem</h2>
+          <button className="btn primary" autoFocus onClick={() => game().pauseToggle()}>Resume</button>
+          <button className="btn" onClick={() => { game().learn()?.restartPhrase(); app.set({ overlay: 'none' }); }}>This pass again</button>
+          <button className="btn" onClick={() => game().restartRung()}>Start this rung again</button>
+          <button className="btn ghost" onClick={() => game().quitSong()}>End the sitting</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="overlay interactive">
       <div className="panel pause">

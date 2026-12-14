@@ -30,6 +30,8 @@ import { Echo } from '../modes/arcade/echo';
 import { NoteHunt, type HuntTier } from '../modes/arcade/noteHunt';
 import { ChordSiege } from '../modes/arcade/chordSiege';
 import { Updraft } from '../modes/arcade/updraft';
+import { TandemSession, tandemNext, type TandemSummary } from '../modes/tandem';
+import { tandemSong } from '../music/tandem';
 import type { ScaleId } from '../music/theory';
 import { CalibrateController, calibHud } from '../modes/calibrate';
 import { LessonController } from '../modes/lesson';
@@ -45,6 +47,8 @@ export interface ArcadeOpts {
   root?: number;
   scale?: ScaleId;
   hand?: Hand;
+  /** Tandem: the rung to start on. */
+  rung?: number;
 }
 
 export type Screen = 'boot' | 'home' | 'lessons' | 'lesson' | 'songs' | 'play' | 'results' | 'sessionSetup' | 'session' | 'arcade' | 'arcadePlay' | 'calibrate' | 'settings';
@@ -62,6 +66,8 @@ export interface AppState {
   toast: { text: string; id: number } | null;
   arcade: ArcadeId | null;
   scaleRun: { bestBpm: number; record: boolean } | null;
+  /** The last sitting on the Tandem ladder, for the Training page. */
+  tandemRun: TandemSummary | null;
   /** The lesson a piece was opened from, so its results lead back to the course. */
   fromLesson: string | null;
   /** The lesson step to go on to once the piece or the jam is done (null when it was the lesson's last step). */
@@ -83,6 +89,7 @@ export const app = createStore<AppState>({
   toast: null,
   arcade: null,
   scaleRun: null,
+  tandemRun: null,
   fromLesson: null,
   lessonResume: null,
   lessonStep: null,
@@ -106,6 +113,8 @@ export class Game implements GameCtx {
   private started = false;
   private popCount = 0;
   private lastArcade: { id: ArcadeId; opts: ArcadeOpts } | null = null;
+  /** The coach of the Tandem ladder while it is being climbed. */
+  private tandem: TandemSession | null = null;
   private wake: WakeLockSentinel | null = null;
 
   constructor(canvas: HTMLCanvasElement, fxLayer: HTMLElement) {
@@ -365,7 +374,7 @@ export class Game implements GameCtx {
     if (a === 'masterVolume') settings.set({ master: v });
     else if (a === 'bandVolume') settings.set({ band: v });
     else if (a === 'assistVolume') settings.set({ assist: v });
-    else if (a === 'riff' && this.controller instanceof LearnController) {
+    else if (a === 'riff' && this.controller instanceof LearnController && !app.get().lastConfig?.tandem) {
       if (app.get().overlay === 'riff') app.set({ overlay: learnHud.get().paused ? 'pause' : 'none' });
       else {
         if (!learnHud.get().paused) this.controller.togglePause();
@@ -403,6 +412,8 @@ export class Game implements GameCtx {
     // leaving a game that is not over keeps its score if it is a best
     if (this.controller instanceof ArcadeBase) this.controller.quit();
     this.controller?.dispose();
+    this.tandem?.close();
+    this.tandem = null;
     this.controller = c;
     if (!c) this.syncRange();
     this.ribbon.clear();
@@ -434,7 +445,11 @@ export class Game implements GameCtx {
    * Repeater loop on the same piece); a piece opened from anywhere else starts with none.
    */
   playSong(cfg: LearnConfig, keepLesson = false): void {
-    const prepared = { ...cfg, song: this.prepare(cfg.song) };
+    // Tandem is written for the five keys under each hand, with their fingers: it is fitted like any piece only on a
+    // keyboard too small to hold it as written.
+    const range = settings.get();
+    const asWritten = !!cfg.tandem && cfg.song.range[0] >= range.lowNote && cfg.song.range[1] <= range.highNote;
+    const prepared = { ...cfg, song: asWritten ? cfg.song : this.prepare(cfg.song) };
     // The song's band (a jazz tune brings its brushes, upright and electric piano); the groove's own otherwise.
     this.band.setVoices(prepared.song.backing?.voices);
     this.sfx?.select();
@@ -447,7 +462,7 @@ export class Game implements GameCtx {
     if (cfg.song.category !== 'exercise' && !cfg.song.hidden) practised('song', cfg.song.id);
     const st = app.get();
     app.set({
-      screen: 'play', overlay: 'none', lastConfig: cfg, results: null, scaleRun: null,
+      screen: 'play', overlay: 'none', lastConfig: cfg, results: null, scaleRun: null, tandemRun: null,
       fromLesson: keepLesson ? st.fromLesson : null, lessonResume: keepLesson ? st.lessonResume : null, lessonStep: keepLesson ? st.lessonStep : null,
     });
   }
@@ -458,13 +473,29 @@ export class Game implements GameCtx {
     const from = this.controller;
     window.setTimeout(() => {
       if (this.controller !== from || app.get().screen !== 'play') return;
+      // the top of the Tandem ladder leads back to Training, not to a piece's results
+      if (this.tandem) {
+        this.leaveTandem();
+        return;
+      }
       this.setController(null);
       app.set({ screen: 'results', results: r, overlay: 'none' });
       this.stage.setCameraMode('orbit');
     }, 1200);
   }
 
+  /** End a sitting on the Tandem ladder: back to Training with what was cleared. */
+  private leaveTandem(): void {
+    const summary = this.tandem?.summary() ?? null;
+    this.go('arcade');
+    app.set({ tandemRun: summary });
+  }
+
   quitSong(): void {
+    if (this.tandem) {
+      this.leaveTandem();
+      return;
+    }
     if (this.controller instanceof LearnController && app.get().lastConfig?.scaleRun) {
       const r = this.controller.scaleRunResult();
       this.setController(null);
@@ -580,6 +611,17 @@ export class Game implements GameCtx {
       app.set({ arcade: id });
       return;
     }
+    if (id === 'tandem') {
+      // a sitting already under way ends here, before the new one says where it stands
+      this.tandem?.close();
+      this.tandem = null;
+      const session = new TandemSession(opts.rung ?? tandemNext());
+      // the coach decides every pass: which hands, in time or note by note, how fast, and when the rung is cleared
+      this.playSong({ song: tandemSong(), fixedPct: 1, accelerator: false, levelUpInLoop: false, ...session.shape(), tandem: true, coach: (pass) => session.next(pass) });
+      this.tandem = session;
+      app.set({ arcade: id });
+      return;
+    }
     const c = id === 'notehunt' ? new NoteHunt(this, opts.tier ?? 'names') : id === 'chordsiege' ? new ChordSiege(this, opts.hints ?? false, opts.wave ?? 1) : id === 'echo' ? new Echo(this) : new Updraft(this);
     this.setController(c);
     app.set({ screen: 'arcadePlay', arcade: id, overlay: 'none' });
@@ -589,6 +631,11 @@ export class Game implements GameCtx {
   restartArcade(): void {
     const a = this.lastArcade;
     if (a) this.startArcade(a.id, a.opts);
+  }
+
+  /** Tandem: the rung being played, from its first step. */
+  restartRung(): void {
+    if (this.tandem) this.startArcade('tandem', { rung: this.tandem.index });
   }
 
   arcade(): ArcadeBase | null {

@@ -18,4 +18,17 @@ export const TUNING = {
   sustainMin: 0.32,
   /** Max hit-feedback flashes per second before bursts are thinned (accessibility: 3 per second for big flashes). */
   bigFlashPerSecond: 3,
+  /**
+   * Tandem (hands together). Tempo is a share of the rung's goal tempo. A new rung starts at `start`; a clean pass
+   * (`clean` overall and `hand` in each hand, the hands within `spread` seconds of each other where they play
+   * together) adds `step`, or `leap` when it was at `flying` or better; `goalPasses` clean passes at the goal clear
+   * the rung. `roughPasses` passes in a row under `rough` (overall or in one hand) bring help: the weak hand alone,
+   * a slower tempo down to `floor`, then note by note. `stalePasses` passes without a clean one also ease the tempo.
+   * Ranges: start 0.5..0.75, floor 0.4..0.6, step 0.05..0.15, clean 0.85..0.92, spread 0.05..0.1.
+   */
+  tandem: {
+    start: 0.6, floor: 0.5, step: 0.1, leap: 0.2, revisit: 0.8, listen: 0.8,
+    clean: 0.88, hand: 0.8, rough: 0.6, flying: 0.97, walk: 0.85, spread: 0.07,
+    roughPasses: 2, stalePasses: 4, goalPasses: 2, minBpm: 40,
+  },
 } as const;

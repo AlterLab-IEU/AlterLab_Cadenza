@@ -70,6 +70,8 @@ interface Engraved {
   flags: number;
   /** Index of the first note of its chord (same hand, same onset); the chord's stem is drawn there. */
   chord: number;
+  /** The middle note of a triplet: the 3 is printed at its stem. */
+  three?: boolean;
 }
 
 interface Prepared {
@@ -124,7 +126,18 @@ function prepare(song: Song): Prepared {
     const written = gap < barSec + 1e-6 && n.dur >= gap * 0.75 ? gap : n.dur;
     // note values from the beat grid, so they read right through tempo changes
     const wq = (beatPos(song, n.t + written) - beatPos(song, n.t)) * qPerBeat * scale;
-    const v = VALUES.find(([q]) => q <= wq / 0.85 + 1e-6) ?? VALUES[VALUES.length - 1];
+    let v = VALUES.find(([q]) => q <= wq / 0.85 + 1e-6) ?? VALUES[VALUES.length - 1];
+    // A triplet is written with the value it replaces (three quarters in the time of two are three quarters),
+    // and a 3 over the middle one.
+    let three = false;
+    if (song.tuplets) {
+      for (const [third, full] of [[4 / 3, 2], [2 / 3, 1], [1 / 3, 0.5]] as const) {
+        if (Math.abs(wq - third) > 0.03) continue;
+        v = VALUES.find(([q]) => q === full) ?? v;
+        const inBar = (beatPos(song, n.t) - beatPos(song, barTimes[bar] ?? 0)) * qPerBeat * scale;
+        three = Math.round(inBar / third) % 3 === 1;
+      }
+    }
     const lo = lastOnset[n.hand];
     let chord = i;
     if (Math.abs(lo.t - n.t) < 1e-4) chord = lo.i;
@@ -134,7 +147,7 @@ function prepare(song: Song): Prepared {
     }
     if (!chords.has(chord)) chords.set(chord, []);
     (chords.get(chord) as number[]).push(i);
-    eng.push({ step: sp.step, acc, head: v[1], dots: v[2], flags: v[3], chord });
+    eng.push({ step: sp.step, acc, head: v[1], dots: v[2], flags: v[3], chord, ...(three ? { three } : {}) });
     if (n.hand === 'R') {
       reach.aboveT = Math.max(reach.aboveT, sp.step - 38);
       reach.belowT = Math.max(reach.belowT, 30 - sp.step);
@@ -462,6 +475,10 @@ export class ScoreStrip {
         if (E.flags) {
           g.font = font(sp * 4);
           g.fillText(up ? G.flagUp[E.flags] : G.flagDown[E.flags], sx - 0.6, to);
+        }
+        if (E.three) {
+          g.font = `italic 640 ${Math.round(sp * 1.75)}px "EB Garamond Variable", Garamond, serif`;
+          g.fillText('3', sx - g.measureText('3').width / 2, up ? to - sp * 0.55 : to + sp * 1.75);
         }
       }
     }

@@ -2,7 +2,7 @@
 
 A piano learning game from AlterLab. Take the course from "where is C" to your first pieces, learn repertoire on a 3D
 note highway whose difficulty grows phrase by phrase, loop the hard bars in the Riff Repeater, play with a band that
-follows your hands, and train reading, chords, ear, touch and scales in five short games. Built for a USB MIDI keyboard
+follows your hands, and train reading, chords, ear, touch, scales and the two hands together in six short games. Built for a USB MIDI keyboard
 (developed on an M-Audio Oxygen 61); the computer keyboard works as a fallback.
 
 The game design follows what makes Rocksmith work as a teacher, translated to piano: per-phrase dynamic difficulty
@@ -53,8 +53,19 @@ busy, close any other app using the keyboard and try again.
   play softly and it thins out, dig in and it builds. With Trade on, the band's piano plays two bars and you answer in
   the next two.
 - **Training.** Note Hunt (keyboard geography and sight-reading), Chord Siege (chord shapes in any inversion), Echo
-  (play back what you hear), Updraft (touch, pp to ff) and Scale Runner (evenness and tempo). Space or Esc pauses a
-  game; leaving one keeps its score if it is a best.
+  (play back what you hear), Updraft (touch, pp to ff), Scale Runner (evenness and tempo) and Tandem (hands
+  together). Space or Esc pauses a game; leaving one keeps its score if it is a best.
+- **Tandem.** For the player whose hands are fine apart and fall apart together. Twelve two-bar patterns for five
+  fingers a hand (thumbs on C and G, nothing moves), ordered by how the hands relate: mirrored fingers, parallel
+  notes, one hand holding, one hand twice as fast, hands that never meet, a broken chord under a tune, a
+  syncopation, three against two. Two rhythms practised apart do not add up to the two at once; what is learned is
+  one combined rhythm (both, left, right), so the card beside the highway shows every rung as that one rhythm. A
+  coach decides each pass: a new rhythm is heard once, the rung is walked note by note with no clock, then played
+  with the click from 60% of its tempo, and clean passes raise it. Clean means the notes and the landing: where
+  the hands play together they must arrive within 70 ms of each other (measured between the two key presses, so
+  audio delay does not enter into it). A hand that keeps slipping in the combination is sent off alone for a pass
+  while the piano plays the other. Two clean passes at the goal tempo clear a rung. `-` and `=` set the tempo by
+  hand; the coach carries on from there.
 - **Calibrate.** Play along with a click; the measured offset is applied to judging. It can also be set by hand in
   Settings. Do it once on a new setup: the home page reminds you until you have.
 
@@ -128,8 +139,8 @@ pnpm test        # music, lessons, backup and restore, and the game played by a 
 pnpm build
 ```
 
-The game-loop tests (`tests/learn.test.ts`, `tests/fit.test.ts`, `tests/flow.test.ts`) run the real mode controllers
-with no screen and no sound; the rig is `tests/helpers/harness.ts`.
+The game-loop tests (`tests/learn.test.ts`, `tests/fit.test.ts`, `tests/flow.test.ts`, `tests/tandem.test.ts`) run the
+real mode controllers with no screen and no sound; the rig is `tests/helpers/harness.ts`.
 
 ## Public build
 

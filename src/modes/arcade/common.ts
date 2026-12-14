@@ -3,7 +3,7 @@ import { createStore } from '../../core/store';
 import { arcadeBest, arcadeRecord } from '../../core/progress';
 import type { GameCtx } from '../../game/context';
 
-export type ArcadeId = 'notehunt' | 'chordsiege' | 'updraft' | 'scalerunner' | 'echo';
+export type ArcadeId = 'notehunt' | 'chordsiege' | 'updraft' | 'scalerunner' | 'tandem' | 'echo';
 
 export interface ArcadeHud {
   active: boolean;
@@ -66,6 +66,12 @@ export const ARCADE_INFO: Record<ArcadeId, { title: string; skill: string; blurb
     skill: 'Scales, evenly, faster',
     blurb: 'Up and back down a scale on the highway. Every clean run raises the tempo six percent; a rough one eases it. Chase your best clean BPM.',
     after: 'After Scale Racer and Scale Warriors',
+  },
+  tandem: {
+    title: 'Tandem',
+    skill: 'Hands together',
+    blurb: 'Each hand alone is easy; together they are one rhythm, and that is what this trains. Twelve short patterns for five fingers a hand, from mirrored fingers to three against two. Each is walked note by note, then played with the click, slowly, and clean passes raise the tempo. After every pass it says which hand slipped and how far apart the hands landed.',
+    after: 'After the teacher who counts both hands as one rhythm',
   },
 };
 
