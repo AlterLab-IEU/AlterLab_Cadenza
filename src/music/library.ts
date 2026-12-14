@@ -7,6 +7,7 @@ import { scaleTitle } from './keys';
 import { SongBuilder, type SeqItem } from './builder';
 import { SCORES, songFromScore } from './classics';
 import { originalSongs } from './originals';
+import { songbook } from './songbook';
 import { jazzSongs } from './jazz';
 import { SCALES, parseNote, type ScaleId } from './theory';
 import type { Hand, Song } from './song';
@@ -327,6 +328,7 @@ export function builtinSongs(): Song[] {
     };
     cache = [
       odeToJoy(),
+      ...songbook(),
       amberHour(),
       ...originalSongs().filter((x) => x.category === 'song'),
       score('schumann-melody'),

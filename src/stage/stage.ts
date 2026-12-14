@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Highway } from './highway';
 import { Keyboard3D } from './keyboard3d';
-import { KeyLayout } from './layout';
+import { KeyLayout, WHITE_LEN } from './layout';
 import { Fx } from './fx';
 import { Environment } from './environment';
 import { LabelPool, DISPLAY_FONT, MUSIC_FONT } from './labels';
@@ -116,7 +116,7 @@ export class Stage {
     this.camera.updateProjectionMatrix();
     this.post.setSize(w, h, this.dpr);
     this.viewH = h;
-    this.fx.setScale((h * this.dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))));
+    this.fx.setScale((h * this.dpr * this.camera.zoom) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))));
   }
 
   setCameraMode(m: CameraMode): void {
@@ -239,7 +239,6 @@ export class Stage {
     if (Math.abs(this.camera.fov - fovT) > 0.01) {
       this.camera.fov = still || Math.abs(this.camera.fov - fovT) < 0.02 ? fovT : damp(this.camera.fov, fovT, 3, dt);
       this.camera.updateProjectionMatrix();
-      this.fx.setScale((this.viewH * this.dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))));
     }
     if (still) {
       // held on the whole keyboard, whatever was framed when the lock went on or the range changed
@@ -290,5 +289,26 @@ export class Stage {
     const sh = this.shakeAmt * 0.18;
     this.camera.position.set(this.camPos.x + (Math.random() - 0.5) * sh, this.camPos.y + (Math.random() - 0.5) * sh, this.camPos.z);
     this.camera.lookAt(this.camLook);
+    // The front corners are nearer the lens than the strike line. Fit both into the viewport, even for
+    // 52 white keys or a narrow window. A moving camera can still zoom in on a smaller span of notes.
+    const camera = this.camera;
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    let zoom = 1;
+    if (still || this.mode !== 'orbit') {
+      camera.updateMatrixWorld();
+      const full = this.targetSpan === this.layout.width + 3;
+      const center = full ? 0 : this.cx;
+      const halfWidth = (full ? this.targetSpan : s) / 2 - 0.6;
+      for (const side of [-1, 1]) {
+        const edge = this.v1.set(center + side * halfWidth, 0.5, WHITE_LEN + 1.1).applyMatrix4(camera.matrixWorldInverse);
+        zoom = Math.min(zoom, Math.max(0.1, -edge.z * tan * camera.aspect * 0.98 / Math.abs(edge.x)));
+      }
+    }
+    if (Math.abs(camera.zoom - zoom) > 0.0001) {
+      camera.zoom = zoom;
+      // Anchor the keys in the lower part of the frame, below the lesson card.
+      camera.setViewOffset(camera.aspect, 1, 0, -0.23 * (1 - zoom), camera.aspect, 1);
+    }
+    this.fx.setScale((this.viewH * this.dpr * camera.zoom) / (2 * tan));
   }
 }

@@ -5,10 +5,12 @@
 // Fingerings are the usual teaching ones, written out here rather than computed. MIDI: middle C (C4) is 60.
 
 import type { Lesson, Mark } from './course';
+import { SONGBOOK_LESSONS } from './songbook';
 
 const marks = (keys: number[], m: Mark = 'target'): Record<number, Mark> => Object.fromEntries(keys.map((k) => [k, m]));
 
 export const PIECES: Lesson[] = [
+  ...SONGBOOK_LESSONS,
   {
     id: 'piece-minuet',
     part: 'Pieces',

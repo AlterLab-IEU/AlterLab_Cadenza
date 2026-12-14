@@ -46,10 +46,11 @@ const MAX_VOICES = 96;
 const LOAD_ORDER = ['MF', 'MP', 'PP', 'FF'];
 
 /** Where the piano can come from, best first, with the credit each recording asks for. */
-export const PIANO_SOURCES = [
-  { id: 'salamander', base: '/samples/salamander', credit: 'Grand piano: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0.' },
-  { id: 'splendid', base: '/samples/piano', credit: "Grand piano: Splendid Grand, public domain, via kinwie's SFZ." },
+const sources = [
+  { id: 'salamander', base: `${import.meta.env.BASE_URL}samples/salamander`, credit: 'Grand piano: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0.' },
+  { id: 'splendid', base: `${import.meta.env.BASE_URL}samples/piano`, credit: "Grand piano: Splendid Grand, public domain, via kinwie's SFZ." },
 ] as const;
+export const PIANO_SOURCES = sources.filter(source => !import.meta.env.CADENZA_PIANO || source.id === import.meta.env.CADENZA_PIANO);
 export type PianoSource = (typeof PIANO_SOURCES)[number]['id'];
 
 export class Piano {

@@ -4,6 +4,9 @@ import { baseCfg, play, start } from './helpers/harness';
 import { builtinSongs } from '../src/music/library';
 import { fitSongToRange } from '../src/music/fit';
 import { RANGE_PRESETS } from '../src/core/settings';
+import { Midi } from '@tonejs/midi';
+import { songFromMidi } from '../src/music/midiImport';
+import { KeyLayout } from '../src/stage/layout';
 
 const song = (id: string) => {
   const s = builtinSongs().find((x) => x.id === id);
@@ -12,6 +15,25 @@ const song = (id: string) => {
 };
 
 describe('fitting a piece to the keyboard', () => {
+  it('preserves every pitch of an imported piano part through a switch from 61 to 88 keys', () => {
+    const midi = new Midi();
+    const track = midi.addTrack();
+    const keys = Array.from({ length: 88 }, (_, i) => 21 + i);
+    keys.forEach((key, i) => track.addNote({ midi: key, time: i / 4, duration: 0.2, velocity: 0.7 }));
+    const { song: original } = songFromMidi(midi.toArray().buffer as ArrayBuffer, 'all-keys.mid');
+    for (const [lo, hi] of [[36, 96], [21, 108], [36, 96]]) {
+      const layout = new KeyLayout(lo, hi);
+      const { song: fit } = fitSongToRange(original, lo, hi);
+      expect(layout.keys).toHaveLength(hi - lo + 1);
+      expect(fit.notes.every(n => layout.inRange(n.midi))).toBe(true);
+      expect(fit.notes.map(n => n.sound ?? n.midi)).toEqual(keys);
+      if (lo === 21) expect(fit.notes.map(n => n.midi)).toEqual(keys);
+      const run = start(baseCfg(fit));
+      play(run);
+      expect(run.results?.accuracy).toBe(1);
+      run.ctl.dispose();
+    }
+  });
   it('folds three low notes of the Gymnopédie on 61 keys instead of moving the whole piece', () => {
     const src = song('satie-gymnopedie-1');
     const { song: fit, changed } = fitSongToRange(src, 36, 96);

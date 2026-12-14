@@ -2,6 +2,9 @@
 // a hidden window may and may not do to a run.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { baseCfg, clock, frame, play, press, runTo, saved, songTime, start, store, tap, twoBars } from './helpers/harness';
+import { SONGBOOK_LESSONS } from '../src/lessons/songbook';
+import { builtinSongs } from '../src/music/library';
+import { learnHud } from '../src/modes/learn';
 
 beforeEach(() => store.clear());
 
@@ -66,6 +69,31 @@ describe('wrong keys', () => {
 });
 
 describe('note by note', () => {
+  it('shows and restarts the selected phrase throughout its count-in', () => {
+    const r = start(baseCfg(twoBars(), { mode: 'wait', loop: { from: 1, to: 1 } }));
+    frame(r);
+    const startTime = songTime(r);
+    expect(learnHud.get().countdown).toBeGreaterThan(0);
+    expect.soft(learnHud.get().current).toBe(1);
+    expect.soft(learnHud.get().section).toBe('B');
+    r.ctl.restartPhrase();
+    frame(r);
+    expect(songTime(r)).toBeCloseTo(startTime);
+    r.ctl.dispose();
+  });
+  it.each(SONGBOOK_LESSONS)('can finish the practice loop and the full arrangement of $title', (lesson) => {
+    for (const { task } of lesson.steps) {
+      if (task?.kind !== 'song') continue;
+      const song = builtinSongs().find(s => s.id === task.songId)!;
+      const loop = task.phrases ? { from: task.phrases[0], to: task.phrases[1] } : null;
+      const run = start(baseCfg(song, { mode: 'wait', hands: task.hands, speed: task.speed, loop, lessonPasses: task.passes }));
+      play(run);
+      expect(run.results?.accuracy, task.say).toBe(1);
+      expect(run.results?.counted).toBe(false);
+      run.ctl.dispose();
+    }
+  });
+
   it('counts wrong keys, and is practice: no mastery and no best from it', () => {
     const r = start(baseCfg(twoBars(), { mode: 'wait' }));
     play(r, { wrongs: 5 });

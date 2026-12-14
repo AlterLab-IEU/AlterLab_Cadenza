@@ -24,6 +24,42 @@ const rhNames = (s: Song, k: number) => s.notes.filter((n) => n.hand === 'R').sl
 const lhNames = (s: Song, k: number) => s.notes.filter((n) => n.hand === 'L').slice(0, k).map((n) => noteName(n.midi));
 
 describe('repertoire', () => {
+  it.each([
+    ['twinkle', 12, [60, 60, 67, 67, 69, 69, 67]],
+    ['frere-jacques', 10, [60, 62, 64, 60, 60, 62, 64, 60]],
+    ['amazing-grace', 17, [62, 67, 71, 67, 71, 69]],
+    ['the-saints', 17, [60, 64, 65, 67]],
+    ['paper-boats', 16, [69, 72, 76, 74]],
+    ['night-train', 16, [64, 67, 69, 72]],
+  ] as const)('plays %s with the written melody, complete bars and separate parts', (id, bars, tune) => {
+    const s = byId(id);
+    expect(s.category).toBe('song');
+    expect(barStarts(s)).toHaveLength(bars);
+    expect(s.notes.filter(n => n.hand === 'R').slice(0, tune.length).map(n => n.midi)).toEqual(tune);
+    expect(s.duration).toBeCloseTo(bars * s.barDur);
+    expect(s.range[0]).toBeGreaterThanOrEqual(36);
+    expect(s.range[1]).toBeLessThanOrEqual(96);
+    expect(s.phrases.length).toBeGreaterThanOrEqual(4);
+    expect(s.phrases.at(-1)?.end).toBeCloseTo(s.duration);
+    for (const p of s.phrases) {
+      expect(p.start).toBeCloseTo(s.phrases[p.index - 1]?.end ?? 0);
+      const notes = s.notes.filter(n => n.phrase === p.index);
+      expect(notes.some(n => n.hand === 'R')).toBe(true);
+      expect(notes.some(n => n.hand === 'L')).toBe(true);
+      for (const n of notes) expect(n.t + n.dur).toBeLessThanOrEqual(p.end + 1e-6);
+    }
+    expect(new Set(s.notes.map(n => `${n.midi}@${n.t.toFixed(4)}`)).size).toBe(s.notes.length);
+    expect(Math.max(...computeLevels(s, 'both').maxLevel)).toBeGreaterThanOrEqual(2);
+  });
+
+  it('brings the lower voice of the round in two bars later and one octave down', () => {
+    const s = byId('frere-jacques');
+    const upper = s.notes.filter(n => n.hand === 'R' && n.t < 8 * s.barDur);
+    const lower = s.notes.filter(n => n.hand === 'L' && n.t >= 2 * s.barDur);
+    expect(lower.map(n => n.midi)).toEqual(upper.map(n => n.midi - 12));
+    lower.forEach((n, i) => expect(n.t - upper[i].t).toBeCloseTo(2 * s.barDur));
+  });
+
   it('registers the classical, ragtime and jazz pieces in their sections', () => {
     for (const id of NEW) expect(songs.some((s) => s.id === id)).toBe(true);
     expect(songs.filter((s) => s.category === 'classical' && !s.hidden).map((s) => s.id)).toEqual([

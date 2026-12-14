@@ -3,25 +3,16 @@
 // hand each frame, and localStorage is a Map. A bot presses keys at song time, as a careful player would.
 
 import { vi } from 'vitest';
+import { store } from './storage';
 import type { GameCtx } from '../../src/game/context';
 import type { Note, Song } from '../../src/music/song';
 import { LearnController, type LearnConfig, type LearnResults } from '../../src/modes/learn';
 
 /** Seconds, on the audio clock and (times 1000) on performance.now(). */
 export const clock = { t: 10 };
-/** What the app has written to localStorage. */
-export const store = new Map<string, string>();
+export { store };
 const timers: (() => void)[] = [];
 
-vi.stubGlobal('localStorage', {
-  get length() {
-    return store.size;
-  },
-  key: (i: number) => [...store.keys()][i] ?? null,
-  getItem: (k: string) => store.get(k) ?? null,
-  setItem: (k: string, v: string) => void store.set(k, v),
-  removeItem: (k: string) => void store.delete(k),
-});
 vi.stubGlobal('window', {
   setInterval: (fn: () => void) => {
     timers.push(fn);
@@ -168,7 +159,9 @@ export function play(r: Run, opts: { wrongs?: number; maxSeconds?: number; onFra
     opts.onFrame?.(s);
     // a loop pass or a rewind takes the player back
     while (cursor > 0 && notes[cursor - 1].t > s + 0.2) cursor--;
-    while (cursor < notes.length && notes[cursor].t <= s + 0.001) {
+    // Wait mode freezes the clock until the player strikes the entire highlighted cluster, including rolled chords.
+    const due = r.peek.holdAt === null ? s + 0.001 : r.peek.holdAt + 0.04 - 1e-6;
+    while (cursor < notes.length && notes[cursor].t <= due) {
       const i = cursor++;
       const n = notes[i];
       if (Math.abs(n.t - lastOnset) > 0.02) {

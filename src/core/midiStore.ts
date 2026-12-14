@@ -21,40 +21,69 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-export async function putMidi(m: StoredMidi): Promise<void> {
+/** Wait for the whole transaction. A successful request can still be followed by a failed commit. */
+async function write(
+  change: (store: IDBObjectStore) => IDBRequest<IDBValidKey> | IDBRequest<undefined>,
+  beforeCommit?: () => void,
+): Promise<void> {
   const db = await open();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(m);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
-}
-
-export async function allMidis(): Promise<StoredMidi[]> {
   try {
-    const db = await open();
-    const out = await new Promise<StoredMidi[]>((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readonly');
-      const req = tx.objectStore(STORE).getAll();
-      req.onsuccess = () => resolve(req.result as StoredMidi[]);
-      req.onerror = () => reject(req.error);
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      let failure: unknown;
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(failure ?? tx.error ?? new Error('MIDI write aborted'));
+      const abort = (err: unknown) => {
+        failure = err;
+        tx.abort();
+      };
+      try {
+        const last = change(tx.objectStore(STORE));
+        if (beforeCommit) last.onsuccess = () => {
+          try {
+            beforeCommit();
+          } catch (err) {
+            abort(err);
+          }
+        };
+      } catch (err) {
+        abort(err);
+      }
     });
+  } finally {
     db.close();
-    return out.sort((a, b) => a.added - b.added);
-  } catch {
-    return [];
   }
 }
 
-export async function deleteMidi(id: string): Promise<void> {
+export function putMidi(m: StoredMidi): Promise<void> {
+  return write((store) => store.put(m));
+}
+
+export function deleteMidi(id: string): Promise<void> {
+  return write((store) => store.delete(id));
+}
+
+/** The synchronous callback runs after the last request, while a failure can still abort the replacement. */
+export function replaceMidis(midis: StoredMidi[], beforeCommit: () => void): Promise<void> {
+  return write((store) => {
+    const cleared = store.clear();
+    let last;
+    for (const m of midis) last = store.add(m);
+    return last ?? cleared;
+  }, beforeCommit);
+}
+
+export async function allMidis(): Promise<StoredMidi[]> {
   const db = await open();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).delete(id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
+  try {
+    const out = await new Promise<StoredMidi[]>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const req = tx.objectStore(STORE).getAll();
+      tx.oncomplete = () => resolve(req.result as StoredMidi[]);
+      tx.onabort = () => reject(tx.error ?? new Error('MIDI read aborted'));
+    });
+    return out.sort((a, b) => a.added - b.added);
+  } finally {
+    db.close();
+  }
 }

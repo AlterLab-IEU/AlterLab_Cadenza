@@ -242,7 +242,7 @@ export class ScoreStrip {
     const beat = beatLenAt(v.song, v.s) || 0.5;
     const still = v.from !== undefined;
     const ppb = sp * (still ? 9 : 11);
-    const anchorX = still ? left + sp * 1.2 : headX;
+    const anchorX = still ? left + sp * 2.75 : headX;
     const p0 = beatPos(v.song, still ? (v.from as number) : v.s);
     const xOf = (t: number) => anchorX + (beatPos(v.song, t) - p0) * ppb;
     const tFrom = timeAtBeat(v.song, p0 - (anchorX - left) / ppb);
@@ -305,7 +305,8 @@ export class ScoreStrip {
     for (let i = 0; i < beats.length; i++) {
       const b = beats[i];
       if (!b.bar || b.t < tFrom || b.t > tTo) continue;
-      const x = Math.round(xOf(b.t)) + 0.5;
+      // Leave the downbeat clear of the barline without changing the note's playback position.
+      const x = Math.round(xOf(b.t) - sp * 1.4) + 0.5;
       if (x < left) continue;
       g.globalAlpha = 0.85;
       g.lineWidth = 1;
@@ -356,7 +357,7 @@ export class ScoreStrip {
       if (P.eng[i].chord !== i) continue; // drawn with its chord
       const members = P.chords.get(i) ?? [i];
       const x = xOf(n.t);
-      const fadeL = Math.min(1, Math.max(0, (x - left) / 36));
+      const fadeL = still ? 1 : Math.min(1, Math.max(0, (x - left) / 36));
       const treble = n.hand === 'R';
       const y = (step: number) => (treble ? yT(step) : yB(step));
       const mid = treble ? 34 : 22;

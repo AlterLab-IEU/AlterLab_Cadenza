@@ -27,6 +27,7 @@ export interface InputStatus {
   lastNote: number | null;
   lastVel: number;
   lastDevice: string;
+  activeInputId: string | null;
   seenLo: number | null;
   seenHi: number | null;
   learning: ActionId | null;
@@ -53,6 +54,7 @@ export class InputHub {
     lastNote: null,
     lastVel: 0,
     lastDevice: '',
+    activeInputId: null,
     seenLo: null,
     seenHi: null,
     learning: null,
@@ -126,25 +128,34 @@ export class InputHub {
       if (input.state === 'connected') now.set(input.id, input.name ?? 'MIDI input');
     });
     for (const [id, name] of this.connected) {
-      if (now.has(id)) continue;
+      if (now.has(id) || (want !== 'all' && id !== want)) continue;
       this.allNotesOff(performance.now());
       this.setPedal(false, performance.now());
       this.lostFns.forEach((f) => f(name));
     }
     this.connected = now;
     this.access.inputs.forEach((input) => {
-      devices.push({ id: input.id, name: input.name ?? 'MIDI input', manufacturer: input.manufacturer ?? '', state: input.state });
-      const use = want === 'all' || want === input.id;
-      input.onmidimessage = use ? (e: MIDIMessageEvent) => this.handleMidi(e, input.name ?? '') : null;
+      if (now.has(input.id)) devices.push({ id: input.id, name: input.name ?? 'MIDI input', manufacturer: input.manufacturer ?? '', state: input.state });
+      const use = now.has(input.id) && (want === 'all' || want === input.id);
+      input.onmidimessage = use ? (e: MIDIMessageEvent) => this.handleMidi(e, input.id, input.name ?? '') : null;
     });
-    this.status.set({ devices });
+    const previous = this.status.get().activeInputId;
+    const id = want !== 'all' ? (now.has(want) ? want : null)
+      : previous && now.has(previous) ? previous : devices.length === 1 ? devices[0].id : null;
+    this.status.set({ devices, activeInputId: id, ...(previous !== id ? { seenLo: null, seenHi: null } : {}) });
   }
 
   reattach(): void {
+    this.allNotesOff(performance.now());
+    this.setPedal(false, performance.now());
     this.attach();
   }
 
-  private handleMidi(e: MIDIMessageEvent, device: string): void {
+  resetSeen(): void {
+    this.status.set({ seenLo: null, seenHi: null });
+  }
+
+  private handleMidi(e: MIDIMessageEvent, id: string, device: string): void {
     const d = e.data;
     if (!d || d.length < 1) return;
     const status = d[0] & 0xf0;
@@ -158,6 +169,16 @@ export class InputHub {
       if (s.padsOnChannel10 && ch === 9) {
         if (vel > 0) this.padFns.forEach((f) => f(n, vel, perf));
         return;
+      }
+      // Only actual piano input can measure a keyboard. Keep pads, on-screen keys and other ports separate.
+      if (vel > 0) {
+        const st = this.status.get();
+        const same = st.activeInputId === id;
+        this.status.set({
+          activeInputId: id,
+          seenLo: same && st.seenLo !== null ? Math.min(n, st.seenLo) : n,
+          seenHi: same && st.seenHi !== null ? Math.max(n, st.seenHi) : n,
+        });
       }
       this.emitNote(n, vel, perf, 'midi', device);
     } else if (status === 0xb0) {
@@ -216,8 +237,6 @@ export class InputHub {
         lastNote: midi,
         lastVel: vel,
         lastDevice: device || (source === 'keys' ? 'Computer keyboard' : st.lastDevice),
-        seenLo: st.seenLo === null ? midi : Math.min(st.seenLo, midi),
-        seenHi: st.seenHi === null ? midi : Math.max(st.seenHi, midi),
       });
     }
     const ev: NoteEvent = { midi, vel, on, perf, source };

@@ -1,46 +1,43 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../core/store';
-import { ACTION_LABELS, RANGE_PRESETS, settings, type ActionId } from '../core/settings';
-import { downloadBackup, parseBackup, restoreBackup } from '../core/backup';
+import { ACTION_LABELS, settings, type ActionId } from '../core/settings';
+import { selectRange } from '../input/range';
+import { downloadBackup, parseBackup, restoreBackup, type ParsedBackup } from '../core/backup';
 import { game } from '../game/instance';
 import { noteName } from '../music/theory';
-import { BackButton, MidiChip, Seg, Slider, Toggle } from './kit';
+import { BackButton, KeyboardRange, MidiChip, Seg, Slider, Toggle } from './kit';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
+const entryCount = (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`;
+const midiCount = (n: number) => `${n} MIDI ${n === 1 ? 'file' : 'files'}`;
 
 export function SettingsScreen() {
   const s = useStore(settings, (x) => x);
   const st = useStore(game().input.status, (x) => x);
   const set = settings.set;
-  const preset = RANGE_PRESETS.find((p) => p.lo === s.lowNote && p.hi === s.highNote);
   const seen = st.seenLo !== null && st.seenHi !== null ? [st.seenLo, st.seenHi] : null;
   const fileRef = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState<{ text: string; saved: string; entries: number; midis: number } | null>(null);
+  const [pending, setPending] = useState<ParsedBackup | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const save = () => {
     void downloadBackup().then(
-      (n) => game().toast(`Backup saved: ${n.entries} entries${n.midis ? `, ${n.midis} MIDI file${n.midis > 1 ? 's' : ''}` : ''}`),
+      (n) => game().toast(`Backup saved with ${entryCount(n.entries)}${n.midis ? `, ${midiCount(n.midis)}` : ''}`),
       () => game().toast('Could not save the backup'),
     );
   };
   const pick = (f: File | undefined) => {
     if (!f) return;
-    void f.text().then((text) => {
-      try {
-        const b = parseBackup(text);
-        setPending({ text, saved: b.saved.slice(0, 10), entries: Object.keys(b.store).length, midis: b.midis.length });
-      } catch (err) {
-        game().toast(`${f.name}: ${(err as Error).message}`);
-      }
-    });
+    void f.text().then(parseBackup).then(setPending, (err) => game().toast(`${f.name}: ${err.message}`));
   };
   const restore = () => {
-    if (!pending) return;
-    void restoreBackup(pending.text).then(
+    if (!pending || restoring) return;
+    setRestoring(true);
+    void restoreBackup(pending).then(
+      () => location.reload(),
       () => {
-        game().toast('Backup restored: reloading');
-        window.setTimeout(() => location.reload(), 700);
+        setRestoring(false);
+        game().toast('Could not restore the backup. Check available browser storage.');
       },
-      () => game().toast('Could not restore the backup'),
     );
   };
   return (
@@ -57,29 +54,29 @@ export function SettingsScreen() {
           <h3>Keyboard</h3>
           <div className="field">
             <span className="label">MIDI input</span>
-            <select value={s.midiInput} onChange={(e) => set({ midiInput: e.target.value })}>
+            {st.supported && st.permission !== 'granted' && (
+              <button className="btn small" onClick={() => void game().input.initMidi()}>Connect MIDI keyboard</button>
+            )}
+            <select aria-label="MIDI input" value={s.midiInput} onChange={(e) => set({ midiInput: e.target.value })}>
               <option value="all">All inputs</option>
+              {s.midiInput !== 'all' && !st.devices.some(d => d.id === s.midiInput) && <option value={s.midiInput}>Selected input offline</option>}
               {st.devices.map((d) => (
                 <option key={d.id} value={d.id}>{d.name}{d.manufacturer ? ` (${d.manufacturer})` : ''}</option>
               ))}
             </select>
           </div>
           <div className="field">
-            <span className="label">Range {preset ? '' : `(custom: ${noteName(s.lowNote)} to ${noteName(s.highNote)})`}</span>
-            <select value={preset ? `${preset.lo}-${preset.hi}` : 'custom'} onChange={(e) => { const [lo, hi] = e.target.value.split('-').map(Number); if (!Number.isNaN(lo)) set({ lowNote: lo, highNote: hi }); }}>
-              {!preset && <option value="custom">Custom</option>}
-              {RANGE_PRESETS.map((p) => (
-                <option key={p.label} value={`${p.lo}-${p.hi}`}>{p.label}</option>
-              ))}
-            </select>
+            <span className="label">Keyboard range</span>
+            <KeyboardRange />
             <span style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.5 }}>
-              The Oxygen 61 spans C2 to C7 with octave buttons centred. If you shift octaves on the keyboard, play its lowest and highest keys, then match the range to what was seen.
+              Use A0 to C8 for a full piano or C2 to C7 for an Oxygen 61. Auto checks the device name and recognises a full piano when you play both end keys. A manual choice is saved for the active MIDI input.
             </span>
             <div className="row">
-              <span className="mono muted" style={{ fontSize: 13 }}>Seen: {seen ? `${noteName(seen[0])} to ${noteName(seen[1])}` : 'nothing yet'}</span>
+              <span className="mono muted" style={{ fontSize: 13 }}>{seen ? `Seen ${noteName(seen[0])} to ${noteName(seen[1])} · ${seen[1] - seen[0] + 1} keys` : 'Play the lowest and highest MIDI keys.'}</span>
               {seen && seen[1] - seen[0] >= 23 && (
-                <button className="btn small" onClick={() => set({ lowNote: seen[0], highNote: seen[1] })}>Use seen range</button>
+                <button className="btn small" onClick={() => selectRange(game().input, [seen[0], seen[1]])}>Use seen range</button>
               )}
+              {seen && <button className="btn small ghost" onClick={() => game().input.resetSeen()}>Measure again</button>}
             </div>
           </div>
           <div className="field">
@@ -118,9 +115,12 @@ export function SettingsScreen() {
             <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
             {pending ? (
               <div className="row">
-                <span className="hint" style={{ flexBasis: '100%' }}>Replace everything here with the backup{pending.saved ? ` of ${pending.saved}` : ''} ({pending.entries} entries{pending.midis ? `, ${pending.midis} MIDI` : ''})?</span>
-                <button className="btn small armed" onClick={restore}>Replace</button>
-                <button className="btn ghost small" onClick={() => setPending(null)}>Cancel</button>
+                <span className="hint" style={{ flexBasis: '100%' }}>
+                  Replace all progress, settings and imports with this backup{pending.saved ? ` from ${pending.saved.slice(0, 10)}` : ''}?
+                  {' '}It contains {entryCount(Object.keys(pending.store).length)} and {midiCount(pending.midis.length)}.
+                </span>
+                <button className="btn small armed" disabled={restoring} onClick={restore}>{restoring ? 'Restoring…' : 'Replace'}</button>
+                <button className="btn ghost small" disabled={restoring} onClick={() => setPending(null)}>Cancel</button>
               </div>
             ) : (
               <div className="row">

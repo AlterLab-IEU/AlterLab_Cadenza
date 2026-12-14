@@ -9,6 +9,8 @@
     "predev": "node scripts/setup-assets.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:release": "pnpm test && tsc --noEmit && node scripts/release.mjs",
+    "preview:release": "vite preview --outDir dist-release --host localhost --port 5231 --strictPort",
     "play": "vite build && vite preview --host localhost --port 5230 --strictPort",
     "preview": "vite preview --port 5231 --strictPort",
     "typecheck": "tsc --noEmit",
@@ -28,6 +30,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"

@@ -254,9 +254,9 @@ export class LearnController implements ModeController {
       active: true,
       title: this.song.title,
       subtitle: this.song.composer,
-      section: '',
-      score: 0, streak: 0, bestStreak: 0, mult: 1, acc: 1, progress: 0,
-      speed: this.speed, mode: cfg.mode, hands: cfg.hands, phrases: this.cells.map((c) => ({ ...c })), current: 0,
+      section: this.song.phrases[cfg.loop?.from ?? 0].name,
+      score: 0, streak: 0, bestStreak: 0, mult: 1, acc: 1, progress: this.loopStart / this.song.duration,
+      speed: this.speed, mode: cfg.mode, hands: cfg.hands, phrases: this.cells.map((c) => ({ ...c })), current: cfg.loop?.from ?? 0,
       banner: null, countdown: null, paused: false, waiting: false,
       loop: cfg.loop ? { pass: 1, from: cfg.loop.from, to: cfg.loop.to, lastAcc: null } : null,
       bpm: Math.round(this.song.bpm * this.speed), chord: null, touch: null,
@@ -663,9 +663,12 @@ export class LearnController implements ModeController {
   }
 
   private phraseAt(s: number): number {
+    // During a count-in, the clock runs through the previous phrase. Restart and the HUD refer to the target.
     const ps = this.song.phrases;
-    for (let i = ps.length - 1; i >= 0; i--) if (s >= ps[i].start - 1e-3) return i;
-    return 0;
+    const first = this.cfg.loop?.from ?? 0;
+    const at = Math.max(s, this.countInUntil);
+    for (let i = this.cfg.loop?.to ?? ps.length - 1; i > first; i--) if (at >= ps[i].start - 1e-3) return i;
+    return first;
   }
 
   private banner(text: string, sub: string, kind: 'up' | 'down' | 'clean' | 'info'): void {
@@ -1151,7 +1154,7 @@ export class LearnController implements ModeController {
       bestStreak: this.bestStreak,
       mult: multiplier(this.streak),
       acc: total ? hits / total : 1,
-      progress: Math.max(0, Math.min(1, s / this.song.duration)),
+      progress: Math.max(this.loopStart, Math.min(this.loopEnd, s)) / this.song.duration,
       current: cur,
       section: this.song.phrases[cur]?.name ?? '',
       phrases: this.cells.map((c) => ({ ...c })),

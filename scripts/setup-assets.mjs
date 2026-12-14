@@ -30,7 +30,7 @@ if (salMissing().length) {
       if (!r.error) break;
     }
   } else {
-    console.log('cadenza: no Salamander piano yet. To build it: git clone --depth 1 https://github.com/sfzinstruments/SalamanderGrandPiano art-src/SalamanderGrandPiano, then pnpm setup');
+    console.log('cadenza: no Salamander piano yet. To build it: git clone --depth 1 https://github.com/sfzinstruments/SalamanderGrandPiano art-src/SalamanderGrandPiano, then pnpm run setup');
   }
 }
 if (salMissing().length === 0) {

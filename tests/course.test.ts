@@ -1,10 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE, GLOSSARY } from '../src/lessons/course';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { RhythmFigure } from '../src/ui/figures';
+import { COURSE, GLOSSARY, lessonForSong } from '../src/lessons/course';
 import { builtinSongs } from '../src/music/library';
 import { DYNAMICS } from '../src/music/theory';
 import { EDGES, touchLevel } from '../src/music/dynamics';
 
 describe('the course', () => {
+  it('teaches rhythm, reading and harmony before applying them in pieces', () => {
+    for (const [id, part] of [['rests', 'Time'], ['intervals', 'Reading'], ['minor-scales', 'Harmony'], ['inversions', 'Harmony']]) {
+      const lesson = COURSE.find(l => l.id === id);
+      expect(lesson?.part, id).toBe(part);
+      expect(lesson!.steps.filter(s => s.task).length).toBeGreaterThanOrEqual(3);
+      expect(COURSE.indexOf(lesson!)).toBeLessThan(COURSE.findIndex(l => l.id === 'first-piece'));
+    }
+  });
+  it('distinguishes rests and dotted notes in the rhythm exercise', () => {
+    const rests = renderToStaticMarkup(createElement(RhythmFigure, { beats: 4, pattern: [0, 2], rests: [1, 3] }));
+    expect(rests.split('\uE4E5')).toHaveLength(3);
+    const dotted = renderToStaticMarkup(createElement(RhythmFigure, { beats: 4, pattern: [0, 1.5, 2] }));
+    expect(dotted).toContain('\uE1E7');
+  });
+  it('counts a minuet in two groups of three on the rhythm diagram', () => {
+    const markup = renderToStaticMarkup(createElement(RhythmFigure, { beats: 6, meter: 3, pattern: [0, 1, 2, 3, 4, 5] }));
+    const counts = [...markup.matchAll(/>(\d)<\/text>/g)].map(m => Number(m[1]));
+    expect(counts).toEqual([1, 2, 3, 1, 2, 3]);
+  });
+  it('links the library back to the first piece in the introductory course', () => {
+    expect(lessonForSong('ode-to-joy')?.id).toBe('first-piece');
+  });
   it('has unique lesson ids and every lesson has steps', () => {
     const ids = COURSE.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -81,8 +106,19 @@ describe('piece lessons', () => {
     return false;
   };
 
-  it('has eight pieces after the basics, then improvising', () => {
-    expect(pieces.length).toBe(8);
+  it('teaches the new pieces with a listening example, a keyboard exercise and a two-hand finish', () => {
+    for (const id of ['twinkle', 'frere-jacques', 'amazing-grace', 'the-saints', 'paper-boats', 'night-train',
+      'hanon-1', 'amber-hour', 'salt-air', 'opening-night']) {
+      const lesson = lessonForSong(id);
+      expect(lesson, id).toBeDefined();
+      expect(lesson?.steps.some(s => s.listen?.songId === id)).toBe(true);
+      expect(lesson?.steps.some(s => s.task?.kind === 'sequence' && s.task.fingers)).toBe(true);
+      expect(lesson?.steps.at(-1)?.task).toMatchObject({ kind: 'song', songId: id, hands: 'both' });
+    }
+  });
+
+  it('puts the pieces after the basics, then improvising', () => {
+    expect(pieces.length).toBe(18);
     const improv = COURSE.filter((l) => l.part === 'Improvising');
     expect(improv.map((l) => l.id)).toEqual(['improv-first-solo', 'improv-blues']);
     for (const l of improv) {

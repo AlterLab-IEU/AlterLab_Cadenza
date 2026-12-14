@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useStore } from '../core/store';
 import { game } from '../game/instance';
+import { RANGE_PRESETS, settings } from '../core/settings';
+import { selectRange } from '../input/range';
+import { noteName } from '../music/theory';
 
 export function Seg<T extends string | number>(props: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label?: string }) {
   return (
@@ -89,13 +92,36 @@ export function Stars({ n }: { n: number }) {
   );
 }
 
+export function KeyboardRange({ connectedOnly = false }: { connectedOnly?: boolean }) {
+  const hub = game().input;
+  const id = useStore(hub.status, s => s.activeInputId);
+  const s = useStore(settings, s => s);
+  if (connectedOnly && !id) return null;
+  const preset = RANGE_PRESETS.find(p => p.lo === s.lowNote && p.hi === s.highNote);
+  const auto = id && !s.keyboardRanges?.[id];
+  const label = preset?.label ?? `${noteName(s.lowNote)} to ${noteName(s.highNote)}`;
+  return (
+    <select aria-label="Keyboard range" value={auto ? 'auto' : preset?.label ?? 'custom'} onChange={e => {
+      const p = RANGE_PRESETS.find(p => p.label === e.target.value);
+      if (p) selectRange(hub, [p.lo, p.hi]);
+      else if (e.target.value === 'auto') selectRange(hub, null);
+    }}>
+      {id && <option value="auto">{auto ? `Auto · ${label}` : 'Auto'}</option>}
+      {!preset && !auto && <option value="custom">{label}</option>}
+      {RANGE_PRESETS.map(p => <option key={p.label}>{p.label}</option>)}
+    </select>
+  );
+}
+
 export function MidiChip() {
   const st = useStore(game().input.status, (s) => s);
+  const input = useStore(settings, s => s.midiInput);
   let dot = '';
   let text = 'Computer keys: A to ; plays C4 up, Z and X shift octaves';
   if (st.permission === 'granted' && st.devices.length > 0) {
-    dot = 'on';
-    text = st.devices.map((d) => d.name).join(' · ');
+    const active = st.devices.find(d => d.id === st.activeInputId);
+    dot = active ? 'on' : 'warn';
+    text = active?.name ?? (input === 'all' ? 'Play a key to choose a MIDI keyboard.' : 'Selected keyboard offline. Choose an input in Settings.');
   } else if (st.permission === 'granted') {
     dot = 'warn';
     text = 'MIDI ready, no device. Plug in the keyboard.';

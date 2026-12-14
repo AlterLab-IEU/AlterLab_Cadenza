@@ -178,6 +178,73 @@ describe('the computer keyboard and MIDI devices', () => {
 });
 
 describe('lessons', () => {
+  it('requires the bass of an inversion and accepts the same voicing in another octave', () => {
+    const r = rig();
+    const c = new LessonController(r.ctx, 'inversions', 1, () => {});
+    const hold = (notes: number[]) => {
+      r.held.clear();
+      for (const midi of notes) {
+        r.held.set(midi, 80);
+        c.noteOn({ midi, on: true, vel: 80, perf: clock.t * 1000, source: 'keys' });
+      }
+    };
+    hold([60, 64, 67]);
+    clock.t += 0.3;
+    c.update(0.016, clock.t * 1000);
+    expect(lessonHud.get().done).toBe(false);
+    expect(lessonHud.get().message).toContain('E');
+    hold([60, 55, 52]);
+    expect(lessonHud.get().done).toBe(true);
+    c.dispose();
+  });
+
+  it('plays the written offbeats as a preview and stops the preview for the count-in', () => {
+    const r = rig();
+    const times: number[] = [];
+    const stop = vi.fn();
+    r.ctx.piano = { noteOn: (_m: number, _v: number, _ch: string, time: number) => times.push(time), allOff: stop } as unknown as typeof r.ctx.piano;
+    const c = new LessonController(r.ctx, 'rests', 2, () => {});
+    c.hear();
+    expect(times).toHaveLength(4);
+    expect(times[0]).toBeCloseTo(clock.t + 0.08 + 0.5);
+    expect(times[3] - times[0]).toBeCloseTo(3);
+    expect(r.band.click).toHaveLength(4);
+    expect(times[0] - r.band.click[0]).toBeCloseTo(0.5);
+    expect(lessonHud.get().done).toBe(false);
+    stop.mockClear();
+    c.startRhythm();
+    expect(stop).toHaveBeenCalledWith('assist');
+    expect(r.band.stopAll).toHaveLength(1);
+    c.hear();
+    expect(times).toHaveLength(4);
+    c.dispose();
+  });
+
+  it('clears the correction as soon as the next right key lands, including a repeated key', () => {
+    const c = new LessonController(rig().ctx, 'piece-minuet', 2, () => {});
+    const play = (midi: number) => c.noteOn({ midi, on: true, vel: 80, perf: clock.t * 1000, source: 'keys' });
+    play(67);
+    expect(lessonHud.get().wrong?.midi).toBe(67);
+    play(74);
+    expect(lessonHud.get().wrong).toBeNull();
+    for (const n of [67, 69, 71, 72, 74, 67]) play(n);
+    expect(lessonHud.get().done).toBe(false);
+    play(67);
+    expect(lessonHud.get().done).toBe(true);
+    c.dispose();
+  });
+
+  it('can demonstrate an unscored five-finger exercise without playing it for the pupil', () => {
+    const r = rig();
+    const heard: number[] = [];
+    r.ctx.piano = { noteOn: (midi: number) => heard.push(midi), allOff: () => {} } as unknown as typeof r.ctx.piano;
+    const c = new LessonController(r.ctx, 'hands', 2, () => {});
+    c.hear();
+    expect(heard).toEqual([60, 62, 64, 65, 67]);
+    expect(lessonHud.get().progress).toBe(0);
+    c.dispose();
+  });
+
   const last = (id: string) => {
     const l = COURSE.find((x) => x.id === id);
     if (!l) throw new Error(`no ${id}`);

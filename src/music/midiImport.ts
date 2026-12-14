@@ -55,11 +55,17 @@ export interface ImportReport {
   droppedTracks: number;
 }
 
-export function songFromMidi(buf: ArrayBuffer, fileName: string, range: [number, number]): { song: Song; report: ImportReport } {
+/** Check imported files and backups with the same parser, without building an arrangement for the backup preview. */
+export function readMidi(buf: ArrayBuffer) {
   const midi = new Midi(buf);
   const tracks = midi.tracks.filter((t) => t.notes.length > 0 && t.channel !== 9 && !t.instrument.percussion);
   if (tracks.length === 0) throw new Error('This MIDI file has no pitched notes.');
+  return { midi, tracks };
+}
 
+/** Keep the library copy at written pitch. Only callers requesting an explicitly fitted copy pass a range. */
+export function songFromMidi(buf: ArrayBuffer, fileName: string, range?: [number, number]): { song: Song; report: ImportReport } {
+  const { midi, tracks } = readMidi(buf);
   const ranked = [...tracks].sort((a, b) => {
     const pa = a.instrument.family === 'piano' ? 1 : 0;
     const pb = b.instrument.family === 'piano' ? 1 : 0;
@@ -83,7 +89,7 @@ export function songFromMidi(buf: ArrayBuffer, fileName: string, range: [number,
   }
   raw.sort((a, b) => a.t - b.t || a.midi - b.midi);
 
-  const { shift, folded } = fitRange(raw, range[0], range[1]);
+  const { shift, folded } = range ? fitRange(raw, range[0], range[1]) : { shift: 0, folded: 0 };
 
   // Folding can stack two copies of a pitch at one onset: keep one.
   const dedup: RawNote[] = [];

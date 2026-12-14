@@ -31,6 +31,8 @@ export const ACTION_LABELS: Record<ActionId, { label: string; continuous: boolea
 
 export interface Settings {
   midiInput: string;
+  /** A player's explicit range choice for each physical MIDI input. */
+  keyboardRanges: Record<string, [number, number]>;
   lowNote: number;
   highNote: number;
   padsOnChannel10: boolean;
@@ -61,6 +63,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   midiInput: 'all',
+  keyboardRanges: {},
   lowNote: 36,
   highNote: 96,
   padsOnChannel10: true,

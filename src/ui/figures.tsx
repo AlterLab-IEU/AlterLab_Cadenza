@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { game } from '../game/instance';
 import { makeKey, signatureLetters, spell, type Key } from '../music/keys';
-import { pc } from '../music/theory';
+import { isBlack, pc } from '../music/theory';
 import type { Figure, Mark } from '../lessons/course';
 import type { BeatMark } from '../modes/lesson';
 
@@ -19,7 +19,6 @@ const RED_DEEP = '#9A2A22';
 const SERIF = '"EB Garamond Variable", "EB Garamond", Garamond, Georgia, serif';
 const SANS = '"Inter Variable", Inter, system-ui, sans-serif';
 const MUSIC = 'Bravura';
-const BLACK = new Set([1, 3, 6, 8, 10]);
 const LETTER = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 
 /** Keys held right now, from any input. */
@@ -35,23 +34,24 @@ const play = (m: number) => {
   window.setTimeout(() => g.input.emitNote(m, 0, performance.now(), 'keys'), 380);
 };
 
-export function KeysFigure({ f, found, wrong }: { f: Extract<Figure, { kind: 'keys' }>; found?: readonly number[]; wrong?: number | null }) {
+export function KeysFigure({ f, found, wrong, next }: { f: Extract<Figure, { kind: 'keys' }>; found?: readonly number[]; wrong?: number | null; next?: number }) {
   const held = useHeld();
   const WW = 30;
   const WH = 132;
   const BW = 18;
   const BH = 84;
+  // A black key needs a white neighbour on each side, even at the edge of a diagram.
+  const from = isBlack(f.from) ? f.from - 1 : f.from;
+  const to = isBlack(f.to) ? f.to + 1 : f.to;
   const whites: number[] = [];
-  for (let m = f.from; m <= f.to; m++) if (!BLACK.has(pc(m))) whites.push(m);
+  const blacks: number[] = [];
+  for (let m = from; m <= to; m++) (isBlack(m) ? blacks : whites).push(m);
   const xw = new Map(whites.map((m, i) => [m, i * WW]));
-  const xOf = (m: number): number => (BLACK.has(pc(m)) ? (xw.get(m - 1) ?? 0) + WW - BW / 2 : (xw.get(m) as number));
+  const xOf = (m: number): number => (isBlack(m) ? (xw.get(m - 1) ?? 0) + WW - BW / 2 : (xw.get(m) as number));
   const width = whites.length * WW;
-  const top = f.fingers || (f.labels && typeof f.labels === 'object' && Object.keys(f.labels).some((k) => BLACK.has(pc(+k)))) ? 34 : f.groups ? 26 : 8;
-  const bottom = f.steps ? 34 : 6;
-  const H = top + WH + bottom;
   const markOf = (m: number): Mark | 'held' | 'wrong' | undefined => {
-    if (held.has(m)) return 'held';
     if (wrong === m) return 'wrong';
+    if (held.has(m) || next === m) return 'held';
     if (found?.includes(m)) return 'done';
     return f.marks?.[m];
   };
@@ -63,10 +63,12 @@ export function KeysFigure({ f, found, wrong }: { f: Extract<Figure, { kind: 'ke
     if (typeof L === 'object') return L[m] ?? null;
     if (L === 'all') return LETTER[pc(m)];
     if (L === 'c') return pc(m) === 0 ? `C${Math.floor(m / 12) - 1}` : null;
-    return BLACK.has(pc(m)) ? null : LETTER[pc(m)];
+    return isBlack(m) ? null : LETTER[pc(m)];
   };
-  const blacks: number[] = [];
-  for (let m = f.from; m <= f.to; m++) if (BLACK.has(pc(m)) && xw.has(m - 1)) blacks.push(m);
+  const fingerY = (m: number) => -10 - (isBlack(m) ? 12 * (label(m)?.split(' ').length ?? 0) : 0);
+  const top = Math.max(f.groups ? 26 : f.fingers || blacks.some(label) ? 34 : 8,
+    ...Object.keys(f.fingers ?? {}).map(m => 18 - fingerY(+m)));
+  const H = top + WH + (f.steps ? 34 : 6);
   // groups of two and three black keys
   const groups: { from: number; to: number; n: number }[] = [];
   if (f.groups) {
@@ -86,10 +88,10 @@ export function KeysFigure({ f, found, wrong }: { f: Extract<Figure, { kind: 'ke
             const lab = label(m);
             return (
               <g key={m} onPointerDown={() => play(m)} style={{ cursor: 'pointer' }}>
-                <rect x={x + 0.5} y={0.5} width={WW - 1} height={WH} rx={2.5} fill={fillWhite(k)} stroke={k === 'wrong' ? RED : INK} strokeWidth={k === 'wrong' ? 2.2 : 1.1} />
+                <rect x={x + 0.5} y={0.5} width={WW - 1} height={WH} rx={2.5} fill={next === m ? BLUE : fillWhite(k)} stroke={k === 'wrong' ? RED : INK} strokeWidth={k === 'wrong' ? 2.2 : 1.1} />
                 {(k === 'target' || k === 'held') && <rect x={x + 4} y={WH - 7} width={WW - 8} height={3} fill={BLUE} />}
-                {lab && !BLACK.has(pc(m)) && (
-                  <text x={x + WW / 2} y={WH - 14} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontSize={15} fill={k === 'target' ? BLUE : INK}>
+                {lab && (
+                  <text x={x + WW / 2} y={WH - 14} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontSize={15} fill={next === m ? PAPER : k === 'target' ? BLUE : INK}>
                     {lab}
                   </text>
                 )}
@@ -103,6 +105,7 @@ export function KeysFigure({ f, found, wrong }: { f: Extract<Figure, { kind: 'ke
               <g key={m} onPointerDown={(e) => { e.stopPropagation(); play(m); }} style={{ cursor: 'pointer' }}>
                 <rect x={x} y={0} width={BW} height={BH} rx={2} fill={fillBlack(k)} stroke={k === 'wrong' ? RED : INK} strokeWidth={k === 'wrong' ? 2.2 : 1} />
                 <rect x={x + 3} y={3} width={2} height={BH - 12} fill={PAPER} opacity={0.18} />
+                {next === m && <circle cx={x + BW / 2} cy={BH - 10} r={4} fill={PAPER} />}
               </g>
             );
           })}
@@ -122,9 +125,9 @@ export function KeysFigure({ f, found, wrong }: { f: Extract<Figure, { kind: 'ke
           {f.fingers &&
             Object.entries(f.fingers).map(([ms, n]) => {
               const m = +ms;
-              const x = BLACK.has(pc(m)) ? xOf(m) + BW / 2 : (xw.get(m) ?? 0) + WW / 2;
+              const x = isBlack(m) ? xOf(m) + BW / 2 : (xw.get(m) ?? 0) + WW / 2;
               return (
-                <text key={`f${m}`} x={x} y={-10} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontWeight={640} fontSize={18} fill={RED_DEEP}>
+                <text key={`f${m}`} x={x} y={fingerY(m)} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontWeight={640} fontSize={18} fill={RED_DEEP}>
                   {n}
                 </text>
               );
@@ -142,7 +145,7 @@ export function KeysFigure({ f, found, wrong }: { f: Extract<Figure, { kind: 'ke
             );
           })}
           {f.steps?.map(([a, b, lab], i) => {
-            const cx = (m: number) => (BLACK.has(pc(m)) ? xOf(m) + BW / 2 : (xw.get(m) ?? 0) + WW / 2);
+            const cx = (m: number) => (isBlack(m) ? xOf(m) + BW / 2 : (xw.get(m) ?? 0) + WW / 2);
             const x0 = cx(a);
             const x1 = cx(b);
             return (
@@ -423,7 +426,7 @@ export function DynamicsFigure({ caption, vel }: { caption?: string; vel?: numbe
 // ---------- rhythm ----------
 
 /** A one-line rhythm with its counts; marks show how each note landed. */
-export function RhythmFigure({ pattern, beats, marks, beat, caption }: { pattern: number[]; beats: number; marks?: readonly BeatMark[]; beat?: number; caption?: string }) {
+export function RhythmFigure({ pattern, rests = [], beats, meter = 4, marks, beat, caption }: { pattern: number[]; rests?: number[]; beats: number; meter?: number; marks?: readonly BeatMark[]; beat?: number; caption?: string }) {
   const BW = beats > 4 ? 44 : 78;
   const X0 = 26;
   const W = X0 + beats * BW + 20;
@@ -433,21 +436,29 @@ export function RhythmFigure({ pattern, beats, marks, beat, caption }: { pattern
   let rep = 0;
   if (marks) for (let r = 0; r < repeats; r++) if (marks.slice(r * pattern.length, (r + 1) * pattern.length).some((m) => m)) rep = r;
   const counts: string[] = [];
-  for (let b = 0; b < beats; b++) counts.push(String((b % 4) + 1));
+  const events = [...pattern, ...rests, beats].sort((a, b) => a - b);
+  const length = (p: number) => events[events.indexOf(p) + 1] - p;
+  for (let b = 0; b < beats; b++) counts.push(String((b % meter) + 1));
   return (
     <figure className="fig">
       <svg viewBox={`0 0 ${W} 132`} width="100%" style={{ maxWidth: W * 1.1 }} role="img" aria-label="Rhythm">
         <line x1={X0 - 10} x2={W - 8} y1={60} y2={60} stroke={INK} strokeWidth={1} />
-        {Array.from({ length: Math.ceil(beats / 4) + 1 }, (_, b) => (
-          <line key={b} x1={X0 - 10 + b * 4 * BW} x2={X0 - 10 + b * 4 * BW} y1={44} y2={76} stroke={INK} strokeWidth={b === 0 ? 1.6 : 1} />
+        {Array.from({ length: Math.floor(beats / meter) + 1 }, (_, b) => (
+          <line key={b} x1={X0 - 10 + b * meter * BW} x2={X0 - 10 + b * meter * BW} y1={44} y2={76} stroke={INK} strokeWidth={b === 0 ? 1.6 : 1} />
+        ))}
+        {rests.map(p => (
+          <text key={p} x={X0 + p * BW} y={60} fontFamily={MUSIC} fontSize={34} fill={INK2}>
+            {length(p) >= 1 ? '\uE4E5' : '\uE4E6'}
+          </text>
         ))}
         {pattern.map((p, j) => {
-          const next = j + 1 < pattern.length ? pattern[j + 1] : beats;
+          const duration = length(p);
           const x = X0 + p * BW;
           const m = marks?.[rep * pattern.length + j] ?? null;
           return (
             <g key={j}>
-              <text x={x} y={60} fontFamily={MUSIC} fontSize={34} fill={m === 'miss' ? RED : m ? BLUE : INK}>{glyphFor(next - p)}</text>
+              <text x={x} y={60} fontFamily={MUSIC} fontSize={34} fill={m === 'miss' ? RED : m ? BLUE : INK}>{glyphFor(duration)}</text>
+              {(duration === 1.5 || duration === 3) && <text x={x + 15} y={56} fontFamily={MUSIC} fontSize={34} fill={INK}>{'\uE1E7'}</text>}
               {m === 'hit' && <path d={`M${x - 2} 98 l5 6 l11 -14`} fill="none" stroke={BLUE} strokeWidth={2.2} strokeLinecap="round" />}
               {(m === 'early' || m === 'late') && (
                 <text x={x + 5} y={104} textAnchor="middle" fontFamily={SANS} fontSize={10.5} fontWeight={600} fill={INK2}>{m}</text>

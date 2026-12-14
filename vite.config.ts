@@ -6,5 +6,11 @@ export default defineConfig({
   plugins: [react()],
   server: { host: 'localhost', port: 5230, strictPort: true },
   preview: { host: 'localhost' },
-  build: { target: 'es2022', chunkSizeWarningLimit: 1400 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 1400,
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ }] } },
+    },
+  },
 });

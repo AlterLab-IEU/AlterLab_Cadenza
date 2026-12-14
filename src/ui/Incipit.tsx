@@ -1,11 +1,18 @@
-// The opening bars of a piece, engraved: the same grand staff the play screen follows, held still. Shown on the
-// songs page and on the home screen's featured piece, so a piece is seen before it is played.
+// A preview of the opening or a lesson phrase, using the same grand staff as the play screen.
 
 import { useEffect, useRef } from 'react';
 import { ScoreStrip } from './scoreStrip';
-import type { Song } from '../music/song';
+import { handOk, type HandSel, type Song } from '../music/song';
 
-export function Incipit({ song, height = 132, label }: { song: Song; height?: number; label?: string }) {
+interface IncipitProps {
+  song: Song;
+  height?: number;
+  label?: string;
+  phrase?: number;
+  hands?: HandSel;
+}
+
+export function Incipit({ song, height = 132, label, phrase, hands = 'both' }: IncipitProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -16,7 +23,11 @@ export function Incipit({ song, height = 132, label }: { song: Song; height?: nu
     // start on the bar line of the first note's bar, so a pickup reads as a pickup
     let from = first;
     for (const b of song.beats) if (b.bar && b.t <= first + 1e-6) from = b.t;
-    const draw = () => strip.draw({ song, s: from, from, state: () => 'pending', fingers: null, dynamics: [] });
+    if (phrase !== undefined) from = song.phrases[phrase]?.start ?? from;
+    const draw = () => strip.draw({
+      song, s: from, from, fingers: null, dynamics: [],
+      state: (i) => handOk(hands, song.notes[i].hand) ? 'pending' : 'ghost',
+    });
     draw();
     void document.fonts?.ready.then(draw);
     const ro = new ResizeObserver(draw);
@@ -25,6 +36,6 @@ export function Incipit({ song, height = 132, label }: { song: Song; height?: nu
       ro.disconnect();
       strip.detach(c);
     };
-  }, [song]);
+  }, [song, phrase, hands]);
   return <canvas ref={ref} className="incipit" style={{ height }} role="img" aria-label={label ?? `The opening of ${song.title}, engraved`} />;
 }

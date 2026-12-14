@@ -8,7 +8,8 @@ type Manifest = Record<string, { src: string; w: number; h: number }>;
 let manifest: Manifest = {};
 const subs = new Set<() => void>();
 
-void fetch('/art/manifest.json')
+const artBase = `${import.meta.env.BASE_URL}art/`;
+void fetch(`${artBase}manifest.json`)
   .then((r) => (r.ok ? (r.json() as Promise<Manifest>) : {}))
   .then((m) => {
     manifest = m;
@@ -28,7 +29,7 @@ function useManifest(): Manifest {
 
 export function artUrl(name: string): string | null {
   const e = manifest[`ink-${name}`];
-  return e ? `/art/${e.src}` : null;
+  return e ? artBase + e.src : null;
 }
 
 export function Art({ name, fallback, className, size }: { name: string; fallback: string; className?: string; size?: number }) {
@@ -41,5 +42,5 @@ export function Art({ name, fallback, className, size }: { name: string; fallbac
       </span>
     );
   }
-  return <img className={className} src={`/art/${e.src}`} alt="" aria-hidden="true" width={size} height={size} draggable={false} />;
+  return <img className={className} src={artBase + e.src} alt="" aria-hidden="true" width={size} height={size} draggable={false} />;
 }

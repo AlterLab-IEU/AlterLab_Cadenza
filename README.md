@@ -18,23 +18,27 @@ Garamond for words, Inter for labels, Bravura for the music. No glow.
 | --- | --- |
 | `start-cadenza.bat` | To play. Builds the game and serves the built copy in Chrome at http://localhost:5230. The page does not reload when files in the folder change. Close the window to stop it. |
 | `dev-cadenza.bat` | To work on it. The Vite dev server with hot reload, same address. Every saved edit reloads the page, so do not practise on this one. |
-| `pnpm install`, then `pnpm play` or `pnpm dev` | The same two, anywhere else. |
+| `pnpm install --frozen-lockfile`, `pnpm run setup`, then `pnpm play` or `pnpm dev` | The same two, anywhere else. Setup prepares the piano recordings, which are excluded from Git. |
 
 Both launchers use the same address on purpose: saved progress belongs to the address, so it is the same in both. Run
 one at a time.
 
-Chrome asks to allow MIDI devices the first time. Allow it. If another program (a DAW, MIDI-OX) holds the MIDI port,
-close it: Windows gives the port to one program at a time.
+Choose **Lift the fallboard** and allow MIDI access in the browser, or choose **Use computer keys** to skip the
+permission request. To add a piano later, open **Settings** and choose **Connect MIDI keyboard**. If the port is
+busy, close any other app using the keyboard and try again.
 
 ## What is in it
 
-- **Lessons.** A course of 21 lessons: the keyboard, the musical alphabet, hands, beat, note values, the staff,
-  accidentals, the major scale, chords and dynamics, then pieces taught phrase by phrase (a first piece, Minuet in G,
-  Für Elise, Prelude in C, Prelude in E minor, Brass Tacks, The Happy Farmer, Gymnopédie No. 1, Mozart's Alberti
-  bass), and it ends with a first solo and the blues. A lesson is done when its last step has been played, not when
-  it has been opened.
-- **Repertoire.** 24 pieces, each with levels that add notes as you get them right, one hand or both.
-  - *Songs:* Ode to Joy, Amber Hour and Opening Night (originals, full band).
+- **Lessons.** The 35 lessons take you from finding middle C to reading music, playing with both hands and
+  improvising. Practise rests and offbeats against a click, read intervals in both clefs, compare natural and
+  harmonic A minor, and change the bass note to hear a chord inversion. Choose **Pieces** for 18 guided studies,
+  including Hanon No. 1, Amber Hour, Salt Air and Opening Night, or use **With a lesson** in the song library.
+  Try **Frère Jacques** to learn a round. Use **Hear it** to listen, follow the blue key and finger numbers,
+  then practise the left-hand echo twice before playing both parts. The score shows the part to play in darker ink.
+- **Repertoire.** The library has 30 pieces, each with levels that add notes as you get them right, one hand or both.
+  - *Songs* include Ode to Joy, Twinkle, Twinkle, Little Star, Frère Jacques, Amazing Grace and When the Saints Go
+    Marching In, plus four originals called Amber Hour, Opening Night, Paper Boats and Night Train. Try Paper Boats
+    for a solo waltz or Night Train for a syncopated riff with a funk band.
   - *Classical:* Schumann's Melody and The Happy Farmer, Minuet in G (BWV Anh. 114), the Für Elise theme, Chopin's
     Preludes in A major and E minor and the opening of the Nocturne in E-flat, Bach's Prelude in C (opening) and
     Invention No. 1, Satie's Gymnopédie No. 1, Burgmüller's Arabesque, Clementi's Sonatina in C (first movement), the
@@ -43,7 +47,8 @@ close it: Windows gives the port to one program at a time.
   - *Exercises:* Hanon No. 1, and scales in Scale Runner.
 
   Import any `.mid`: two tracks become two hands, otherwise the split is at C4, and the import says which tracks it
-  left out.
+  left out. The library keeps the original pitches. Each time you start a song, the playing part is fitted to
+  your current keyboard. An import used on 61 keys can recover the full A0 to C8 range on an 88-key piano.
 - **Session.** Pick a key, a scale and a groove. Play a chord or a bass note with the left hand and the band follows;
   play softly and it thins out, dig in and it builds. With Trade on, the band's piano plays two bars and you answer in
   the next two.
@@ -86,7 +91,20 @@ margin of pieces that have them.
 | Shift / Alt | Loud / soft on the computer keyboard |
 | Tab | Sustain pedal, only while playing. On menus Tab moves the focus as usual. |
 
-## Oxygen 61 tips
+## MIDI keyboards
+
+1. Plug in the keyboard. With more than one device connected, pick the piano under **Settings → MIDI input**.
+2. Check **Keyboard range** on Home or in Settings. **Auto** looks for a key count in the device name.
+   [Web MIDI port information](https://www.w3.org/TR/webmidi/#midiport-interface) has no dedicated key count.
+   For an Oxygen 61 at its normal octave choose **61 keys (C2–C7)**. For a full piano choose **88 keys (A0–C8)**.
+3. Unidentified ports start at 61 keys. Use **Auto** and play the lowest and highest keys in Settings. Cadenza remembers
+   A0 and C8 as a full piano. For a different span choose **Use seen range**. **Measure again** clears the
+   observed endpoints. **Auto** clears the saved override for the active input.
+4. Ranges are saved per MIDI port in this browser. Check again if the computer gives a keyboard a new port ID.
+   When switching instruments during play, return to the menu and restart the piece to use the new range.
+   Use **No camera movement** under Settings to keep the entire keyboard in view.
+
+### Oxygen 61 tips
 
 - Turn **Smart Chord** and **Smart Scale** off. They add or bend notes, and the judge hears what the keyboard sends.
 - The pads on channel 10 play the session drum kit live.
@@ -96,19 +114,30 @@ margin of pieces that have them.
 ## Your data
 
 Levels, bests, lesson progress, the practice log, settings, calibration and imported MIDI files live in the browser,
-tied to `http://localhost:5230` and to the Chrome profile. Another port, another profile or "clear site data" starts
-from nothing. **Settings, Your data** saves everything to one file and restores it.
+tied to the site's address and browser profile. The local app at `http://localhost:5230`, the release preview on
+port 5231 and a hosted site have separate saves. There is no account sync. Clearing site data removes the local
+copy. Under **Settings → Your data**, choose **Save a backup** to download a copy. **Restore** checks the
+file and its MIDI tracks before asking you to confirm. **Replace** overwrites this profile's Cadenza progress,
+settings and imported files, including removing imports absent from the backup. Save a copy first to keep both sets.
 
 ## Build and test
 
 ```
 pnpm typecheck
-pnpm test        # theory, repertoire, fingering, course data, and the game itself played by a bot on a fake clock
+pnpm test        # music, lessons, backup and restore, and the game played by a bot on a fake clock
 pnpm build
 ```
 
 The game-loop tests (`tests/learn.test.ts`, `tests/fit.test.ts`, `tests/flow.test.ts`) run the real mode controllers
 with no screen and no sound; the rig is `tests/helpers/harness.ts`.
+
+## Public build
+
+Run `pnpm run setup` to prepare recordings and `pnpm build:release` to test, typecheck and build the static
+site in `dist-release/`. This build requires a complete piano bank and includes the credits and dependency
+notices. Use `pnpm preview:release` to try it at [localhost:5231](http://localhost:5231/).
+Keep the ordinary `dist/` build for local play and film capture. See the [launch checklist](LAUNCH.md) for
+hardware testing and HTTPS hosting.
 
 ## Art
 
@@ -127,10 +156,11 @@ painted the emblems of the earlier concert-grand look; its raw renders stay in `
   The sample files themselves are not in the repository; `scripts/setup-assets.mjs` builds or fetches them.
 - Fonts: EB Garamond and Inter (SIL Open Font License), Bravura (SIL Open Font License, the SMuFL music font), via
   Fontsource.
-- Music: the classical and ragtime compositions are public domain. Amber Hour, Opening Night, Brass Tacks, Verdigris,
-  Salt Air and Lanterns are original to Cadenza.
+- The classical and ragtime compositions are public domain. Amber Hour, Opening Night, Paper Boats, Night Train,
+  Brass Tacks, Verdigris, Salt Air and Lanterns are original to Cadenza. The songbook includes Cadenza arrangements
+  of Frère Jacques, Amazing Grace and When the Saints Go Marching In.
 - Score data. The classical and ragtime pieces in `src/music/data/` are generated by `scripts/import-score.py` from
-  Mutopia Project LilyPond files kept in `scripts/scores/` (updated with convert-ly). Grace notes and ornaments are
+  [Mutopia Project](https://www.mutopiaproject.org/) LilyPond files kept in `scripts/scores/` (updated with convert-ly). Grace notes and ornaments are
   left out; octave doublings below C2 keep only the upper note. Each piece's credit, what it was checked against and
   the readings that were corrected are in `scripts/import-score.py` and on the piece's page in the game.
 
@@ -154,4 +184,7 @@ painted the emblems of the earlier concert-grand look; its raw renders stay in `
   The note data derived from the share-alike files (the Invention, the Nocturne, the two Schumann pieces, the Mozart
   and the Rachmaninoff) is shared under the same licence as its source. The Prelude in C and Für Elise data are
   AlterLab's own, checked against the Mutopia editions.
+  The applicable licence texts are [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/),
+  [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) and
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Rocksmith is a trademark of Ubisoft. Cadenza is not affiliated with it; it borrows ideas, not assets.

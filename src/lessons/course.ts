@@ -7,6 +7,7 @@
 import type { HandSel } from '../music/song';
 import type { SessionConfig } from '../modes/session';
 import { PIECES } from './pieces';
+import { intervals, inversions, minorScales, rests } from './skills';
 
 export type Mark = 'target' | 'done' | 'ink' | 'red';
 
@@ -51,12 +52,12 @@ export type Task =
   | { kind: 'sequence'; notes: number[]; fingers?: number[]; say: string }
   /** Play `count` keys, each higher than the one before. */
   | { kind: 'ascending'; count: number; say: string }
-  /** Hold these pitch classes together (any octave, any order), nothing else. */
-  | { kind: 'chord'; pcs: number[]; name: string; say: string }
+  /** A chord can optionally require a particular pitch class as the lowest note. */
+  | { kind: 'chord'; pcs: number[]; bass?: number; name: string; say: string }
   /** Read each note from the staff and play it (exact key). */
   | { kind: 'read'; clef: 'treble' | 'bass'; notes: number[]; fifths?: number; say: string }
   /** Play on the clicks: onsets in beats from the first downbeat after a one-bar count-in, `repeats` times. `meter` is beats per bar (4 unless set). */
-  | { kind: 'rhythm'; bpm: number; beats: number; pattern: number[]; repeats: number; meter?: number; say: string }
+  | { kind: 'rhythm'; bpm: number; beats: number; pattern: number[]; rests?: number[]; repeats: number; meter?: number; say: string }
   /** Play `count` notes with a velocity in [lo, hi]. */
   | { kind: 'velocity'; lo: number; hi: number; count: number; level: string; say: string }
   /** Jam in Session mode with these settings; Esc comes back to the lesson. */
@@ -282,6 +283,7 @@ const BASICS: Lesson[] = [
       },
     ],
   },
+  rests,
   {
     id: 'staff',
     part: 'Reading',
@@ -332,6 +334,7 @@ const BASICS: Lesson[] = [
       },
     ],
   },
+  intervals,
   {
     id: 'accidentals',
     part: 'Reading',
@@ -403,6 +406,7 @@ const BASICS: Lesson[] = [
       },
     ],
   },
+  minorScales,
   {
     id: 'chords',
     part: 'Harmony',
@@ -446,6 +450,7 @@ const BASICS: Lesson[] = [
       },
     ],
   },
+  inversions,
   {
     id: 'dynamics',
     part: 'Expression',
@@ -513,7 +518,7 @@ export const COURSE: Lesson[] = [...BASICS, ...PIECES];
 
 /** The lesson that teaches a piece from the library, if there is one. */
 export const lessonForSong = (songId: string): Lesson | undefined =>
-  PIECES.find((l) => l.steps.some((s) => (s.task?.kind === 'song' && s.task.songId === songId) || s.listen?.songId === songId));
+  COURSE.find((l) => l.steps.some((s) => (s.task?.kind === 'song' && s.task.songId === songId) || s.listen?.songId === songId));
 
 /** Short definitions for every term the course and the app use. */
 export const GLOSSARY: { term: string; def: string }[] = [
@@ -528,16 +533,21 @@ export const GLOSSARY: { term: string; def: string }[] = [
   { term: 'Flat (♭)', def: 'Lowers a note by a half step.' },
   { term: 'Grand staff', def: 'Treble and bass staves joined by a brace: the way piano music is written.' },
   { term: 'Half step', def: 'The distance from one key to the very next. Also called a semitone.' },
+  { term: 'Interval', def: 'The distance between two notes. Count both letters, so C to E is a third.' },
+  { term: 'Inversion', def: 'A chord with a note other than its root at the bottom. E G C is the first inversion of C major.' },
   { term: 'Key', def: 'The scale a piece is built on, named after its home note: C major, A minor.' },
   { term: 'Key signature', def: 'Sharps or flats at the start of each line that apply to every bar.' },
   { term: 'Ledger line', def: 'A short extra line for notes above or below the staff, such as middle C.' },
   { term: 'Major / minor', def: 'The two main kinds of scale and chord. Major tends to sound bright, minor darker.' },
   { term: 'Middle C', def: 'The C nearest the middle of the piano, written C4.' },
   { term: 'Natural (♮)', def: 'Cancels a sharp or flat.' },
+  { term: 'Offbeat', def: 'The point halfway between two beats when you count one-and, two-and.' },
   { term: 'Octave', def: 'From one note to the next with the same letter, eight white keys apart. They sound alike.' },
   { term: 'Phrase', def: 'A musical sentence. Cadenza levels up each phrase on its own.' },
   { term: 'Pickup', def: 'One or a few notes before the first full bar. The incomplete bar is numbered 0.' },
+  { term: 'Rest', def: 'A sign that tells you how long to stay silent while the beat continues.' },
   { term: 'Riff Repeater', def: 'Loops a phrase and lets you slow it down, then speeds it back up as you get it.' },
+  { term: 'Root', def: 'The note a chord is named after. The root of C major is C, even when E or G is lowest.' },
   { term: 'Scale', def: 'A set of notes in step order, such as C D E F G A B C.' },
   { term: 'Sharp (♯)', def: 'Raises a note by a half step.' },
   { term: 'Staff', def: 'The five lines music is written on.' },

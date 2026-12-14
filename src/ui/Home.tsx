@@ -2,7 +2,7 @@ import { useStore } from '../core/store';
 import { app } from '../game/game';
 import { game } from '../game/instance';
 import { Art } from './art';
-import { MidiChip, Stars } from './kit';
+import { KeyboardRange, MidiChip, Stars } from './kit';
 import { COURSE } from '../lessons/course';
 import { courseProgress } from '../lessons/progress';
 import { PIANO_SOURCES } from '../audio/piano';
@@ -11,6 +11,7 @@ import { songOverall } from '../core/progress';
 import { settings } from '../core/settings';
 import { lessonStart } from '../lessons/progress';
 import { Incipit } from './Incipit';
+import { useState } from 'react';
 
 export function Wordmark({ size }: { size?: 'boot' | 'home' }) {
   return (
@@ -23,15 +24,28 @@ export function Wordmark({ size }: { size?: 'boot' | 'home' }) {
 
 export function Boot() {
   const booting = useStore(app, (s) => s.booting);
+  const failed = useStore(app, s => s.audioFailed);
+  const [midi, setMidi] = useState(true);
+  const start = (requestMidi: boolean) => {
+    setMidi(requestMidi);
+    void game().boot(requestMidi);
+  };
   return (
     <div className="screen boot interactive">
       <div className="inner">
         <Wordmark size="boot" />
         <p className="tagline">Real piano, on a stage that listens.</p>
-        <button className="btn primary" style={{ padding: '16px 36px', fontSize: 13 }} disabled={booting} onClick={() => void game().boot()} autoFocus>
-          {booting ? 'Tuning…' : 'Lift the fallboard'}
+        <button className="btn primary" style={{ padding: '16px 36px', fontSize: 13 }} disabled={booting} onClick={() => start(failed ? midi : true)} autoFocus>
+          {booting ? 'Tuning…' : failed ? 'Try again' : 'Lift the fallboard'}
         </button>
-        <div className="hint">Plug in your MIDI keyboard first. Chrome will ask to allow MIDI devices.</div>
+        {failed ? (
+          <div className="hint" role="alert">Audio could not start. Allow sound in your browser, then try again.</div>
+        ) : (
+          <>
+            <div className="hint">Connect a MIDI piano and allow access when prompted.</div>
+            <button className="btn small" disabled={booting} onClick={() => start(false)}>Use computer keys</button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -106,7 +120,7 @@ function Desk() {
               </div>
             ))}
           </div>
-          <div className="foot-note">{log.notes.toLocaleString('en-GB')} notes played since you started</div>
+          <div className="foot-note">{log.notes.toLocaleString('en-GB')} {log.notes === 1 ? 'note' : 'notes'} played since you started</div>
         </section>
         {featured && (
           <section className="panel desk-featured" aria-label="Featured piece">
@@ -150,6 +164,7 @@ export function Home() {
         </nav>
         <div className="foot">
           <MidiChip />
+          <KeyboardRange connectedOnly />
           {!calibrated && (
             <button className="chip-btn" onClick={() => game().go('calibrate')} title="Line up what you hear with what you play: about fifteen seconds">
               Not calibrated yet: do it once
@@ -163,14 +178,17 @@ export function Home() {
               </span>
             </span>
           )}
-          {samples.failed && <span className="chip"><span className="dot warn" />Piano samples missing: run pnpm setup</span>}
+          {samples.failed && <span className="chip"><span className="dot warn" />Using synth piano. Reload to retry the recordings.</span>}
         </div>
       </div>
-      <Desk />
-      <div className="credit">
-        Play anything: the stage listens on every screen.
-        <br />
-        {(PIANO_SOURCES.find((p) => p.id === samples.source) ?? PIANO_SOURCES[0]).credit}
+      <div className="practice-column">
+        <Desk />
+        <div className="credit">
+          Play anywhere with <kbd>A</kbd> through <kbd>K</kbd> · Octave <kbd>Z</kbd> <kbd>X</kbd>
+          <br />
+          {!samples.failed && (PIANO_SOURCES.find((p) => p.id === samples.source) ?? PIANO_SOURCES[0]).credit}
+          {import.meta.env.MODE === 'release' && <div><a href="./CREDITS.txt" target="_blank" rel="noopener">Credits and licences</a></div>}
+        </div>
       </div>
     </div>
   );

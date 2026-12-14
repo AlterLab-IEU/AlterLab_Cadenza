@@ -31,13 +31,19 @@ function load(): PracticeLog {
 
 export const practice = createStore<PracticeLog>(typeof localStorage === 'undefined' ? { days: {}, notes: 0, last: null } : load());
 
-let saveTimer = 0;
-practice.subscribe(() => {
-  if (typeof window === 'undefined') return;
+let saveTimer: number | undefined;
+export function flushPractice(): void {
+  if (saveTimer === undefined) return;
   window.clearTimeout(saveTimer);
+  saveTimer = undefined;
+  localStorage.setItem(KEY, JSON.stringify(practice.get()));
+}
+
+practice.subscribe(() => {
+  if (typeof window === 'undefined' || saveTimer !== undefined) return;
   saveTimer = window.setTimeout(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(practice.get()));
+      flushPractice();
     } catch {
       /* ignore */
     }

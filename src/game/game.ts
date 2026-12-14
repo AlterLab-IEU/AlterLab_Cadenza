@@ -8,6 +8,7 @@ import { notePlayed, practised } from '../core/practice';
 import { Band } from '../audio/band';
 import { Sfx } from '../audio/sfx';
 import { InputHub, type NoteEvent } from '../input/hub';
+import { followKeyboard } from '../input/range';
 import { Stage } from '../stage/stage';
 import { createStore } from '../core/store';
 import { settings, type ActionId } from '../core/settings';
@@ -51,6 +52,7 @@ export type Screen = 'boot' | 'home' | 'lessons' | 'lesson' | 'songs' | 'play' |
 export interface AppState {
   screen: Screen;
   booting: boolean;
+  audioFailed: boolean;
   samples: { done: number; total: number; ready: boolean; failed: boolean; source?: PianoSource };
   songs: Song[];
   selected: string | null;
@@ -71,6 +73,7 @@ export interface AppState {
 export const app = createStore<AppState>({
   screen: 'boot',
   booting: false,
+  audioFailed: false,
   samples: { done: 0, total: 0, ready: false, failed: false },
   songs: [],
   selected: null,
@@ -95,6 +98,7 @@ export class Game implements GameCtx {
   band!: Band;
   sfx!: Sfx;
   readonly input = new InputHub();
+  private syncRange = followKeyboard(this.input, () => !this.controller);
   readonly stage: Stage;
   private controller: ModeController | null = null;
   private ribbon = new Ribbon();
@@ -119,16 +123,18 @@ export class Game implements GameCtx {
       const n = settings.get();
       if (n.lowNote !== prev.lowNote || n.highNote !== prev.highNote) {
         this.stage.setRange(n.lowNote, n.highNote);
+        this.stage.focusAll();
         // samples for the keys the new range adds
         void this.piano?.ensureRange(Math.max(21, n.lowNote - 15), Math.min(108, n.highNote + 15));
       }
       if (n.quality !== prev.quality) this.stage.setQuality(n.quality);
       if (n.labels !== prev.labels) this.stage.keyboard.setLabels(n.labels);
-      if (n.midiInput !== prev.midiInput) this.input.reattach();
+      const changedInput = n.midiInput !== prev.midiInput;
       this.stage.reduceMotion = n.reduceMotion;
       this.stage.lockCamera = n.lockCamera;
       if (this.eng) this.eng.setVolumes(n);
       prev = n;
+      if (changedInput) this.input.reattach();
     });
     this.input.attachKeyboard(window);
     this.input.onNote((e) => this.onNote(e));
@@ -197,18 +203,27 @@ export class Game implements GameCtx {
   }
 
   /** First user gesture: audio, MIDI permission, samples. */
-  async boot(): Promise<void> {
+  async boot(requestMidi = true): Promise<void> {
     if (this.started) return;
     this.started = true;
-    app.set({ booting: true });
-    this.eng = new AudioEngine();
-    await this.eng.resume();
+    app.set({ booting: true, audioFailed: false });
+    let engine: AudioEngine | undefined;
+    try {
+      engine = new AudioEngine();
+      await engine.resume();
+    } catch {
+      void engine?.ctx.close().catch(() => {});
+      this.started = false;
+      app.set({ booting: false, audioFailed: true });
+      return;
+    }
+    this.eng = engine;
     this.eng.setVolumes(settings.get());
     this.piano = new Piano(this.eng);
     this.band = new Band(this.eng);
     this.sfx = new Sfx(this.eng);
-    void this.input.initMidi();
-    void this.loadImported();
+    if (requestMidi) void this.input.initMidi();
+    void this.loadImported().catch(() => this.toast('Could not load your imported MIDI files'));
     const s = settings.get();
     // An octave beyond the keyboard each way: notes folded into range still sound at their written pitch.
     const piano = this.piano;
@@ -230,11 +245,10 @@ export class Game implements GameCtx {
 
   private async loadImported(): Promise<void> {
     const stored = await allMidis();
-    const s = settings.get();
     const songs: Song[] = [];
     for (const m of stored) {
       try {
-        const { song } = songFromMidi(m.data, m.name, [s.lowNote, s.highNote]);
+        const { song } = songFromMidi(m.data, m.name);
         song.id = m.id;
         songs.push(song);
       } catch {
@@ -245,17 +259,14 @@ export class Game implements GameCtx {
   }
 
   async importMidi(file: File): Promise<void> {
-    const data = await file.arrayBuffer();
-    const s = settings.get();
     try {
-      const { song, report } = songFromMidi(data, file.name, [s.lowNote, s.highNote]);
+      const data = await file.arrayBuffer();
+      const { song, report } = songFromMidi(data, file.name);
       await putMidi({ id: song.id, name: file.name, data, added: Date.now() });
       app.set((st) => ({ songs: [...st.songs.filter((x) => x.id !== song.id), song], selected: song.id }));
       const notes = [
         `${song.notes.length} notes`,
         report.droppedTracks ? `${report.droppedTracks} other track${report.droppedTracks > 1 ? 's' : ''} left out` : '',
-        report.shiftOctaves ? `moved ${report.shiftOctaves > 0 ? 'up' : 'down'} ${Math.abs(report.shiftOctaves)} octave${Math.abs(report.shiftOctaves) > 1 ? 's' : ''}` : '',
-        report.foldedNotes ? `${report.foldedNotes} notes folded into your range` : '',
       ].filter(Boolean);
       this.toast(`Imported ${song.title}: ${notes.join(', ')}`);
     } catch (err) {
@@ -393,6 +404,7 @@ export class Game implements GameCtx {
     if (this.controller instanceof ArcadeBase) this.controller.quit();
     this.controller?.dispose();
     this.controller = c;
+    if (!c) this.syncRange();
     this.ribbon.clear();
     for (const el of [...this.fxLayer.children]) el.remove();
     this.popCount = 0;
@@ -591,7 +603,7 @@ export class Game implements GameCtx {
     app.set({ overlay: c.paused ? 'pause' : 'none' });
   }
 
-  /** Lowest and highest keys pressed since boot, for range detection in Settings. */
+  /** Lowest and highest notes measured on the current MIDI input. */
   seenRange(): [number, number] | null {
     const st = this.input.status.get();
     return st.seenLo === null || st.seenHi === null ? null : [st.seenLo, st.seenHi];

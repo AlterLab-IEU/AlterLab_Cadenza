@@ -47,6 +47,14 @@ const C_MAJOR = makeKey(0, 'major');
 const nameOf = (m: number) => spell(m, C_MAJOR).name;
 const levelName = (vel: number) => DYNAMICS.find((d) => vel >= d.lo && vel <= d.hi)?.mark ?? '';
 
+function chordStatus(t: Extract<Task, { kind: 'chord' }>, held: number[]) {
+  const pcs = new Set(held.map(pc));
+  const missing = t.pcs.filter(p => !pcs.has(p));
+  const extra = [...pcs].filter(p => !t.pcs.includes(p));
+  const wrongBass = t.bass !== undefined && pc(Math.min(...held)) !== t.bass;
+  return { missing, extra, correct: !missing.length && !extra.length && !wrongBass };
+}
+
 export class LessonController implements ModeController {
   readonly kind = 'lesson';
   readonly lesson: Lesson;
@@ -66,6 +74,7 @@ export class LessonController implements ModeController {
   private extras = 0;
   private rhythmEnd = 0;
   private countIn = 4;
+  private previewClicks = false;
 
   constructor(
     private ctx: GameCtx,
@@ -91,11 +100,12 @@ export class LessonController implements ModeController {
 
   setStep(i: number): void {
     // a rhythm exercise schedules all its clicks at once: none may tick on over another step
-    if (lessonHud.get().rhythm?.running) this.ctx.band.stopAll(0.02);
+    this.stopClicks();
     this.ctx.piano.allOff('assist', false);
     this.stepIdx = i;
     this.seqIdx = 0;
     this.wrongHere = 0;
+    this.chordCheckAt = 0;
     this.foundKeys.clear();
     this.ascLast = -1;
     this.count = 0;
@@ -130,9 +140,25 @@ export class LessonController implements ModeController {
     this.setStep(this.stepIdx);
   }
 
-  /** Play a step's example on the assist piano: phrases of a piece as written, or one chord (or rest) per beat. */
+  private stopClicks(): void {
+    if (this.previewClicks || lessonHud.get().rhythm?.running) this.ctx.band.stopAll(0.02);
+    this.previewClicks = false;
+  }
+
+  /** Play the example on the assist piano, with a reference pulse for tap exercises. */
   hear(): void {
+    if (lessonHud.get().rhythm?.running) return;
+    this.stopClicks();
     this.ctx.piano.allOff('assist');
+    const task = this.task;
+    if (task?.kind === 'rhythm' && !this.step.demo) {
+      const beat = 60 / task.bpm;
+      const start = this.ctx.eng.now + 0.08;
+      this.previewClicks = true;
+      for (let k = 0; k < task.beats; k++) this.ctx.band.click(start + k * beat, k % this.countIn === 0);
+      for (const p of task.pattern) this.ctx.piano.noteOn(60, 76, 'assist', start + p * beat, 0.24 * beat);
+      return;
+    }
     const listen = this.step.listen;
     if (listen) {
       const song = builtinSongs().find((s) => s.id === listen.songId);
@@ -146,7 +172,7 @@ export class LessonController implements ModeController {
       }
       return;
     }
-    const demo = this.step.demo;
+    const demo = this.step.demo ?? (this.task?.kind === 'sequence' ? this.task.notes.map((m) => [m]) : undefined);
     if (!demo) return;
     const beat = 60 / (this.step.demoBpm ?? 90);
     const at = this.ctx.eng.now + 0.08;
@@ -157,7 +183,9 @@ export class LessonController implements ModeController {
 
   startRhythm(): void {
     const t = this.task;
-    if (t?.kind !== 'rhythm') return;
+    if (t?.kind !== 'rhythm' || lessonHud.get().rhythm?.running) return;
+    this.stopClicks();
+    this.ctx.piano.allOff('assist');
     this.beatSec = 60 / t.bpm;
     this.t0 = this.ctx.eng.now + 0.6;
     const totalBeats = this.countIn + t.beats * t.repeats;
@@ -185,6 +213,7 @@ export class LessonController implements ModeController {
     this.ribbon.add(e.midi, e.perf, e.vel, linRgb(PALETTE.ink, 1));
     const t = this.task;
     if (!t || lessonHud.get().done) return;
+    if (lessonHud.get().wrong) lessonHud.set({ wrong: null });
     switch (t.kind) {
       case 'pcs': {
         if (t.pcs.includes(pc(e.midi))) {
@@ -228,8 +257,7 @@ export class LessonController implements ModeController {
       case 'chord': {
         // Complete the moment the last chord tone lands; hints wait a beat in update() so a chord being placed
         // note by note is not scolded halfway.
-        const pcs = new Set([...this.ctx.input.held.keys()].map(pc));
-        if (t.pcs.every((p) => pcs.has(p)) && [...pcs].every((p) => t.pcs.includes(p))) this.complete(`${t.name}.`);
+        if (chordStatus(t, [...this.ctx.input.held.keys()]).correct) this.complete(`${t.name}.`);
         else this.chordCheckAt = performance.now() + 180;
         return;
       }
@@ -318,7 +346,12 @@ export class LessonController implements ModeController {
         const want = t.notes[this.seqIdx];
         if (want !== undefined) mark(want, 0.75);
       } else if (t.kind === 'chord') {
-        for (const k of L.keys) if (t.pcs.includes(pc(k.midi)) && k.midi >= 48 && k.midi <= 72) mark(k.midi, 0.3);
+        const figure = this.step.figure;
+        if (t.bass !== undefined) {
+          if (figure?.kind === 'keys') for (const m of Object.keys(figure.marks ?? {})) mark(+m, 0.5);
+        } else {
+          for (let m = 48; m <= 72; m++) if (t.pcs.includes(pc(m))) mark(m, 0.3);
+        }
       } else if (t.kind === 'read' && this.wrongHere >= 2) {
         mark(t.notes[hud.readIdx], 0.75);
       }
@@ -335,10 +368,9 @@ export class LessonController implements ModeController {
     if (t?.kind === 'chord' && this.chordCheckAt && performance.now() >= this.chordCheckAt && !hud.done) {
       this.chordCheckAt = 0;
       const held = [...this.ctx.input.held.keys()];
-      const pcs = new Set(held.map(pc));
-      const missing = t.pcs.filter((p) => !pcs.has(p));
-      const extra = [...pcs].filter((p) => !t.pcs.includes(p));
-      if (!missing.length && !extra.length) this.complete(`${t.name}.`);
+      const { correct, missing, extra } = chordStatus(t, held);
+      if (correct) this.complete(`${t.name}.`);
+      else if (!missing.length && !extra.length && t.bass !== undefined) lessonHud.set({ message: `Right notes. Put ${nameOf(60 + t.bass).replace(/-?\d+$/, '')} at the bottom.`, tone: 'bad' });
       else if (extra.length) lessonHud.set({ message: `Not part of ${t.name}: ${extra.map((p) => nameOf(60 + p).replace(/-?\d+$/, '')).join(', ')}.`, tone: 'bad' });
       else if (held.length >= 2) lessonHud.set({ message: `Nearly: add ${missing.map((p) => nameOf(60 + p).replace(/-?\d+$/, '')).join(', ')}.`, tone: 'neutral' });
     }
@@ -348,7 +380,7 @@ export class LessonController implements ModeController {
       const k = Math.floor((heard - this.t0) / this.beatSec + 1e-3);
       if (k !== hud.rhythm.beat) {
         lessonHud.set({ rhythm: { ...hud.rhythm, beat: k }, message: k < 0 ? 'Listen…' : k < this.countIn ? `Count-in: ${k + 1}` : t.say });
-        if (k >= 0) stage.beat(k % 4 === 0 ? 1 : 0.5);
+        if (k >= 0) stage.beat(k % this.countIn === 0 ? 1 : 0.5);
       }
       // missed beats are marked once they are well past
       let changed = false;
@@ -379,7 +411,7 @@ export class LessonController implements ModeController {
   private lastWrongShown = 0;
 
   dispose(): void {
-    if (lessonHud.get().rhythm?.running) this.ctx.band.stopAll(0.02);
+    this.stopClicks();
     lessonHud.set({ active: false });
     this.ctx.piano.allOff('assist', false);
     this.ctx.stage.keyboard.setLabels(settings.get().labels);
