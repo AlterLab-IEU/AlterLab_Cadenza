@@ -1,5 +1,5 @@
-// A synthesized backing band with four slots, like Rocksmith's Session Mode: drums (studio kit or brushes), bass
-// (electric or upright), keys and an optional second comping instrument. Song backings schedule a bar at a time;
+// A synthesized backing band with four slots, like Rocksmith's Session Mode: drums (studio kit, brushes or a drum
+// machine), bass (electric, upright or synth), keys and an optional second comping instrument. Song backings schedule a bar at a time;
 // the session band schedules beat by beat so the harmony can follow the chord you just played.
 
 import type { AudioEngine } from './engine';
@@ -157,6 +157,7 @@ export class Band {
     if (voice === 'strings') return [60, 81];
     if (voice === 'vibes') return [57, 79];
     if (voice === 'guitar') return [50, 67];
+    if (voice === 'clav') return slot === 'comp' ? [57, 77] : [55, 74];
     if (voice === 'organ') return slot === 'comp' ? [55, 76] : [52, 74];
     return slot === 'comp' ? [57, 77] : [50, 74];
   }
@@ -189,7 +190,7 @@ export class Band {
   private strike(voice: KeysVoiceId, slot: Slot, ch: ChordSym, at: number, dur: number, vel: number, jazz: boolean): void {
     const notes = this.voicing(ch, voice, slot, jazz);
     notes.forEach((m, k) => {
-      const spread = voice === 'guitar' ? k * 0.007 : voice === 'rhodes' || voice === 'vibes' ? (this.rnd() - 0.5) * 0.008 : 0;
+      const spread = voice === 'guitar' ? k * 0.007 : voice === 'rhodes' || voice === 'wurli' || voice === 'vibes' ? (this.rnd() - 0.5) * 0.008 : 0;
       this.inst.note(voice, m, at + spread, dur, vel * (k === notes.length - 1 ? 1 : 0.88));
     });
     this.onHit?.('pad', at, vel, notes.length);

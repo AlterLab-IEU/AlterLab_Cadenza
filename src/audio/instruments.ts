@@ -1,5 +1,6 @@
-// The band's instruments, synthesized with Web Audio: two drum kits (studio sticks, jazz brushes), two basses
-// (electric, upright) and six keys/comping voices (pad, electric piano, organ, vibraphone, strings, jazz guitar).
+// The band's instruments, synthesized with Web Audio: three drum kits (studio sticks, jazz brushes, a drum machine),
+// three basses (electric, upright, synth) and eight keys/comping voices (pad, electric piano, Wurlitzer, organ,
+// clavinet, vibraphone, strings, jazz guitar).
 // Each note is a handful of oscillators and filters; the shared motion (electric-piano tremolo, vibraphone motor,
 // organ rotor) runs on one LFO per instrument for the whole session, so a chord costs a few nodes, not dozens.
 
@@ -109,7 +110,70 @@ export class Instruments {
 
   drum(kit: KitId, v: DrumVoice, t: number, vel: number): void {
     if (kit === 'brushes') this.brushes(v, t, vel);
+    else if (kit === 'electronic') this.machine(v, t, vel);
     else this.studio(v, t, vel);
+  }
+
+  /** A drum machine in the 808 and 909 manner: a long sine boom, a noisy snare, metallic hats from square partials. */
+  private machine(v: DrumVoice, t: number, vel: number): void {
+    const out = this.out;
+    const metal = (d: number, peak: number) => {
+      const bp = this.filter('bandpass', 10200, 1.1);
+      bp.connect(this.filter('highpass', 7200)).connect(this.env(t, peak, d)).connect(out);
+      for (const f of [205.3, 304.4, 369.6, 522.7, 540, 800]) this.osc('square', f * 1.72, t, d + 0.08).connect(bp);
+    };
+    switch (v) {
+      case 'kick': {
+        const o = this.osc('sine', 168, t, 0.8);
+        o.frequency.exponentialRampToValueAtTime(47, t + 0.075);
+        o.connect(this.env(t, vel * 0.8, 0.62, 0.001)).connect(out);
+        this.osc('triangle', 900, t, 0.02).connect(this.env(t, vel * 0.12, 0.006)).connect(out);
+        break;
+      }
+      case 'snare':
+      case 'ghost': {
+        const k = v === 'ghost' ? 0.3 : 1;
+        this.noiseSrc(t, 0.3).connect(this.filter('highpass', 1600)).connect(this.env(t, vel * 0.62 * k, v === 'ghost' ? 0.05 : 0.16)).connect(out);
+        for (const [f, g] of [[185, 0.3], [330, 0.18]] as const) this.osc('sine', f, t, 0.2).connect(this.env(t, vel * g * k, 0.08)).connect(out);
+        break;
+      }
+      case 'clap': {
+        for (let i = 0; i < 4; i++) {
+          const tt = t + i * 0.009;
+          this.noiseSrc(tt, 0.25).connect(this.filter('bandpass', 1150, 1.2)).connect(this.env(tt, vel * 0.5, i === 3 ? 0.19 : 0.01)).connect(out);
+        }
+        break;
+      }
+      case 'hat':
+        metal(0.05, vel * 0.3);
+        break;
+      case 'openhat':
+        metal(0.34, vel * 0.24);
+        break;
+      case 'ride':
+        this.ride(t, vel * 0.9, 1);
+        break;
+      case 'crash':
+        this.studio('crash', t, vel * 0.85);
+        break;
+      case 'rim': {
+        this.osc('triangle', 1680, t, 0.04).connect(this.env(t, vel * 0.26, 0.022)).connect(out);
+        this.osc('sine', 820, t, 0.04).connect(this.env(t, vel * 0.18, 0.02)).connect(out);
+        break;
+      }
+      case 'shaker':
+        this.noiseSrc(t, 0.08).connect(this.filter('highpass', 7400)).connect(this.env(t, vel * 0.2, 0.04, 0.008)).connect(out);
+        break;
+      case 'tomHi':
+      case 'tomMid':
+      case 'tomLo': {
+        const f = v === 'tomHi' ? 190 : v === 'tomMid' ? 135 : 96;
+        const o = this.osc('sine', f * 1.35, t, 0.7);
+        o.frequency.exponentialRampToValueAtTime(f, t + 0.1);
+        o.connect(this.env(t, vel * 0.75, 0.5)).connect(out);
+        break;
+      }
+    }
   }
 
   private studio(v: DrumVoice, t: number, vel: number): void {
@@ -262,7 +326,25 @@ export class Instruments {
 
   bass(voice: BassVoiceId, midi: number, t: number, dur: number, vel: number): void {
     if (voice === 'upright') this.upright(midi, t, dur, vel);
+    else if (voice === 'synth') this.synthBass(midi, t, dur, vel);
     else this.electric(midi, t, dur, vel);
+  }
+
+  /** Synth bass: a saw and a square an octave apart through a resonant low-pass that snaps shut after the attack. */
+  private synthBass(midi: number, t: number, dur: number, vel: number): void {
+    const f = hz(midi);
+    const lp = this.filter('lowpass', 300 + vel * 2200, 6);
+    lp.frequency.setTargetAtTime(190 + vel * 260, t + 0.004, 0.09);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vel * 0.42, t + 0.004);
+    g.gain.setTargetAtTime(vel * 0.31, t + 0.01, 0.12);
+    g.gain.setTargetAtTime(0.0001, t + Math.max(0.05, dur - 0.03), 0.03);
+    lp.connect(g).connect(this.out);
+    const end = t + dur + 0.2;
+    this.osc('sawtooth', f, t, end - t).connect(lp);
+    this.osc('square', f / 2, t, end - t).connect(this.gainNode(0.5)).connect(lp);
+    this.osc('sine', f, t, end - t).connect(this.gainNode(0.5)).connect(g);
   }
 
   private electric(midi: number, t: number, dur: number, vel: number): void {
@@ -319,6 +401,10 @@ export class Instruments {
     switch (voice) {
       case 'rhodes':
         return this.rhodes(midi, t, dur, vel);
+      case 'wurli':
+        return this.wurli(midi, t, dur, vel);
+      case 'clav':
+        return this.clav(midi, t, dur, vel);
       case 'organ':
         return this.organ(midi, t, dur, vel);
       case 'vibes':
@@ -355,6 +441,44 @@ export class Instruments {
     g.gain.setTargetAtTime(peak * 0.45, t + 0.01, 0.6);
     g.gain.setTargetAtTime(0.0001, t + dur, 0.12);
     car.connect(g).connect(bus);
+  }
+
+  /** Wurlitzer: a reed under FM that stays nasal while it rings, a quicker decay than tines, a faster tremolo. */
+  private wurli(midi: number, t: number, dur: number, vel: number): void {
+    const f = hz(midi);
+    const bus = this.lfoBus('wurli', 5.6, 0.3);
+    const end = t + dur + 0.4;
+    const reg = Math.max(0.55, Math.min(1.2, 1.25 - (midi - 48) / 48));
+    const car = this.osc('sine', f, t, end - t);
+    const mod = this.osc('sine', f, t, end - t);
+    const mi = this.ctx.createGain();
+    mi.gain.setValueAtTime(f * (0.5 + vel * 2.1), t);
+    mi.gain.setTargetAtTime(f * (0.35 + vel * 0.35), t + 0.004, 0.14);
+    mod.connect(mi).connect(car.frequency);
+    const g = this.ctx.createGain();
+    const peak = vel * 0.17 * reg;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.003);
+    g.gain.setTargetAtTime(peak * 0.4, t + 0.008, 0.35);
+    g.gain.setTargetAtTime(0.0001, t + dur, 0.08);
+    car.connect(g).connect(bus);
+  }
+
+  /** Clavinet comping: a bright pulse through a plucked low-pass, short and percussive. */
+  private clav(midi: number, t: number, dur: number, vel: number): void {
+    const f = hz(midi);
+    const len = Math.min(dur, 0.32);
+    const lp = this.filter('lowpass', 1400 + vel * 4800, 2.4);
+    lp.frequency.setTargetAtTime(800 + vel * 1200 + f, t + 0.004, 0.12);
+    const g = this.ctx.createGain();
+    const peak = vel * 0.1;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.002);
+    g.gain.setTargetAtTime(peak * 0.45, t + 0.004, 0.1);
+    g.gain.setTargetAtTime(0.0001, t + len, 0.025);
+    lp.connect(this.filter('highpass', 150)).connect(g).connect(this.out);
+    this.osc('sawtooth', f, t, len + 0.2).connect(lp);
+    this.osc('square', f * 1.003, t, len + 0.2).connect(this.gainNode(0.6)).connect(lp);
   }
 
   /** Drawbar organ (16', 8', 5 1/3' plus third-harmonic percussion) through a slow rotor. */

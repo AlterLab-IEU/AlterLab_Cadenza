@@ -6,6 +6,7 @@ import { AudioEngine } from '../audio/engine';
 import { PIANO_SOURCES, Piano, type PianoSource } from '../audio/piano';
 import { notePlayed, practised } from '../core/practice';
 import { Band } from '../audio/band';
+import { LiveInstrument, type LeadId } from '../audio/live';
 import { Sfx } from '../audio/sfx';
 import { InputHub, type NoteEvent } from '../input/hub';
 import { followKeyboard } from '../input/range';
@@ -103,6 +104,10 @@ export class Game implements GameCtx {
   eng!: AudioEngine;
   piano!: Piano;
   band!: Band;
+  /** The soloist's other instruments in a jam (the grand is the piano). */
+  lead: LiveInstrument | null = null;
+  /** What your own keys sound as: the grand everywhere, your choice in a session and on its setup page. */
+  playerVoice: LeadId = 'grand';
   sfx!: Sfx;
   readonly input = new InputHub();
   private syncRange = followKeyboard(this.input, () => !this.controller);
@@ -149,6 +154,7 @@ export class Game implements GameCtx {
     this.input.onNote((e) => this.onNote(e));
     this.input.onPedal((down, perf) => {
       this.piano?.setSustain(down, 'player');
+      this.lead?.setSustain(down);
       this.controller?.pedal?.(down, perf);
     });
     this.input.onAction((a, v) => this.onAction(a, v));
@@ -230,6 +236,7 @@ export class Game implements GameCtx {
     this.eng.setVolumes(settings.get());
     this.piano = new Piano(this.eng);
     this.band = new Band(this.eng);
+    this.lead = new LiveInstrument(this.eng);
     this.sfx = new Sfx(this.eng);
     if (requestMidi) void this.input.initMidi();
     void this.loadImported().catch(() => this.toast('Could not load your imported MIDI files'));
@@ -342,7 +349,10 @@ export class Game implements GameCtx {
   private onNote(e: NoteEvent): void {
     const ev = { ...e, vel: e.on ? this.curve(e.vel) : 0 };
     if (ev.on) notePlayed();
-    if (this.piano) {
+    if (this.lead && this.playerVoice !== 'grand') {
+      if (ev.on) this.lead.noteOn(ev.midi, ev.vel);
+      else this.lead.noteOff(ev.midi);
+    } else if (this.piano) {
       if (ev.on) {
         const snd = this.controller instanceof LearnController ? this.controller.soundFor(ev.midi, ev.perf) : ev.midi;
         const prev = this.sounding.get(ev.midi);
@@ -424,6 +434,8 @@ export class Game implements GameCtx {
 
   go(screen: Screen): void {
     if (screen !== 'play' && screen !== 'session' && screen !== 'arcadePlay' && screen !== 'lesson' && this.controller) this.setController(null);
+    // your chosen sound belongs to the jam and its setup page; everywhere else the keys are the grand
+    if (screen !== 'session' && screen !== 'sessionSetup') this.setPlayerVoice('grand');
     if (screen === 'calibrate') calibHud.set({ active: false, done: false, beat: -1, hits: [], resultMs: null, spreadMs: null });
     const orbit = screen === 'home' || screen === 'boot';
     this.stage.setCameraMode(orbit ? 'orbit' : 'highway');
@@ -567,8 +579,34 @@ export class Game implements GameCtx {
     return this.controller instanceof LearnController ? this.controller : null;
   }
 
+  /** Change what your keys sound as; notes still sounding on the old instrument are let go. */
+  setPlayerVoice(id: LeadId): void {
+    if (id === this.playerVoice) return;
+    if (this.playerVoice === 'grand') {
+      this.piano?.allOff('player', false);
+      this.sounding.clear();
+    } else this.lead?.allOff();
+    this.playerVoice = id;
+    this.lead?.setVoice(id);
+  }
+
+  /** Let the player hear an instrument on the setup page: it becomes the keys' sound there, and plays a phrase. */
+  previewVoice(id: LeadId): void {
+    this.setPlayerVoice(id);
+    if (id !== 'grand') {
+      this.lead?.preview(id);
+      return;
+    }
+    const piano = this.piano;
+    if (!piano || !this.eng) return;
+    const t = this.eng.now + 0.03;
+    [60, 64, 67, 72].forEach((m, i) => piano.noteOn(m, 84, 'player', t + i * 0.16, 0.15));
+    for (const m of [48, 60, 64, 67, 72]) piano.noteOn(m, 92, 'player', t + 0.64, 1.1);
+  }
+
   startSession(cfg: SessionConfig): void {
     this.sfx?.select();
+    this.setPlayerVoice(cfg.instrument ?? 'grand');
     this.setController(new SessionController(this, cfg));
     app.set({ screen: 'session', overlay: 'none', fromLesson: null, lessonResume: null, lessonStep: null });
   }

@@ -1,9 +1,9 @@
 // Band voices: which instrument plays each band part. Shared by song backings (library) and the session band.
 // Like Rocksmith's Session Mode, the band has four slots: drums, bass, keys and a second comping instrument.
 
-export type KitId = 'studio' | 'brushes';
-export type BassVoiceId = 'electric' | 'upright';
-export type KeysVoiceId = 'pad' | 'rhodes' | 'organ' | 'vibes' | 'strings' | 'guitar';
+export type KitId = 'studio' | 'brushes' | 'electronic';
+export type BassVoiceId = 'electric' | 'upright' | 'synth';
+export type KeysVoiceId = 'pad' | 'rhodes' | 'wurli' | 'organ' | 'clav' | 'vibes' | 'strings' | 'guitar';
 
 export interface BandVoices {
   kit: KitId;
@@ -15,12 +15,14 @@ export interface BandVoices {
 
 export const DEFAULT_VOICES: BandVoices = { kit: 'studio', bass: 'electric', keys: 'pad', comp: 'none' };
 
-export const KIT_NAMES: Record<KitId, string> = { studio: 'Studio kit', brushes: 'Brushes' };
-export const BASS_NAMES: Record<BassVoiceId, string> = { electric: 'Electric bass', upright: 'Upright bass' };
+export const KIT_NAMES: Record<KitId, string> = { studio: 'Studio kit', brushes: 'Brushes', electronic: 'Drum machine' };
+export const BASS_NAMES: Record<BassVoiceId, string> = { electric: 'Electric bass', upright: 'Upright bass', synth: 'Synth bass' };
 export const KEYS_NAMES: Record<KeysVoiceId, string> = {
   pad: 'Synth pad',
   rhodes: 'Electric piano',
+  wurli: 'Wurlitzer',
   organ: 'Organ',
+  clav: 'Clavinet',
   vibes: 'Vibraphone',
   strings: 'Strings',
   guitar: 'Jazz guitar',

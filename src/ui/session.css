@@ -43,3 +43,25 @@
 .session-hud .trade .avg { margin-top: 6px; font: 500 12.5px var(--sans); color: var(--ink-2); letter-spacing: 0.04em; }
 /* while trading, the chord name steps back so the call and the answer read first */
 .session-hud.trading .center .chord { font-size: clamp(44px, 6vw, 72px); }
+
+/* Your sound: eight-to-a-page ruled cells, the chosen one ruled in red as the presets and grooves are. */
+.voice-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--rule); }
+.voice-pick button { appearance: none; border: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; padding: 10px 12px 11px; background: transparent; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--rule); min-width: 0; }
+.voice-pick button:nth-child(4n) { border-right: 0; }
+.voice-pick button:hover { background: var(--paper-2); }
+.voice-pick button b { display: block; font: 500 17px/1.1 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.voice-pick button span { display: block; margin-top: 3px; font: 400 11.5px/1.35 var(--sans); color: var(--ink-2); }
+.voice-pick button[aria-checked='true'] { background: var(--paper-bright); box-shadow: inset 3px 0 0 var(--red); }
+.voice-pick button[aria-checked='true'] b { text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 4px; }
+
+/* The scale spelled under the title, as the keys mark it: names in ink with their degrees, the tonic in red,
+   the notes of the band's chord underlined in blue pencil. */
+.session-hud .scale-strip { display: flex; gap: 2px; margin: 9px 0 6px; }
+.session-hud .scale-strip span { display: grid; justify-items: center; min-width: 30px; padding: 0 3px 3px; border-bottom: 2px solid transparent; transition: border-color 0.2s var(--ease); }
+.session-hud .scale-strip b { font: italic 500 21px/1.05 var(--serif); color: var(--ivory); font-feature-settings: 'lnum'; }
+.session-hud .scale-strip i { font: 600 10.5px/1.2 var(--sans); font-style: normal; letter-spacing: 0.04em; color: var(--ink-2); margin-top: 2px; }
+.session-hud .scale-strip .tonic b,
+.session-hud .scale-strip .tonic i { color: var(--red); }
+.session-hud .scale-strip .chord { border-bottom-color: var(--blue); }
+.session-hud .tl .tempo .pending { color: var(--blue); font-weight: 600; }
+.session-hud .bl-row .keys-hint kbd { margin: 0 1px; }

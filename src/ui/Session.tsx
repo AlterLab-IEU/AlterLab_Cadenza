@@ -1,22 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../core/store';
 import { game } from '../game/instance';
-import { DEFAULT_SESSION, SESSION_PRESETS, sessionHud, type SessionConfig } from '../modes/session';
+import { DEFAULT_SESSION, MARK_ORDER, SESSION_KEY, SESSION_PRESETS, sessionHud, type SessionConfig } from '../modes/session';
+import { LEAD_NAMES, LEAD_NOTES, LEAD_ORDER } from '../audio/live';
+import { MARK_NAMES } from '../music/scaleMarks';
 import { GROOVES, GROOVE_ORDER } from '../audio/grooves';
 import { BASS_NAMES, DEFAULT_VOICES, KEYS_NAMES, KIT_NAMES, type BassVoiceId, type KeysVoiceId, type KitId } from '../audio/voices';
 import { MAJOR_ROOT_NAMES, MINOR_ROOT_NAMES, SCALES, SCALE_ORDER } from '../music/theory';
 import { BackButton, Slider, Toggle } from './kit';
 import './session.css';
 
-const KEY = 'cadenza.session.v2';
 const loadCfg = (): SessionConfig => {
   try {
-    const raw = localStorage.getItem(KEY) ?? localStorage.getItem('cadenza.session.v1');
+    const raw = localStorage.getItem(SESSION_KEY) ?? localStorage.getItem('cadenza.session.v1');
     if (raw) {
       const saved = JSON.parse(raw) as Partial<SessionConfig>;
       const cfg = { ...DEFAULT_SESSION, ...saved, voices: { ...DEFAULT_VOICES, ...(saved.voices ?? {}) } };
       if (!GROOVES[cfg.style]) cfg.style = DEFAULT_SESSION.style;
       if (!SCALES[cfg.scale]) cfg.scale = DEFAULT_SESSION.scale;
+      if (!cfg.instrument || !LEAD_NAMES[cfg.instrument]) cfg.instrument = 'grand';
+      if (!cfg.marks || !MARK_ORDER.includes(cfg.marks)) cfg.marks = 'names';
+      // a voice saved by a newer or older build that this one does not have falls back to the house band's
+      if (!KIT_NAMES[cfg.voices.kit]) cfg.voices.kit = DEFAULT_VOICES.kit;
+      if (!BASS_NAMES[cfg.voices.bass]) cfg.voices.bass = DEFAULT_VOICES.bass;
+      if (!KEYS_NAMES[cfg.voices.keys]) cfg.voices.keys = DEFAULT_VOICES.keys;
+      if (cfg.voices.comp !== 'none' && !KEYS_NAMES[cfg.voices.comp]) cfg.voices.comp = 'none';
       return cfg;
     }
   } catch {
@@ -60,11 +68,15 @@ const KEYS_OPTS = (Object.keys(KEYS_NAMES) as KeysVoiceId[]).map((k) => [k, KEYS
 
 export function SessionSetup() {
   const [cfg, setCfg] = useState<SessionConfig>(loadCfg);
+  // your keyboard plays the chosen sound on this page too, so it can be tried before the band comes in
+  useEffect(() => {
+    game().setPlayerVoice(cfg.instrument ?? 'grand');
+  }, [cfg.instrument]);
   const set = (p: Partial<SessionConfig>) => setCfg((c) => ({ ...c, ...p }));
   const setVoices = (p: Partial<SessionConfig['voices']>) => setCfg((c) => ({ ...c, voices: { ...c.voices, ...p } }));
   const start = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(cfg));
+      localStorage.setItem(SESSION_KEY, JSON.stringify(cfg));
     } catch {
       /* ignore */
     }
@@ -87,6 +99,26 @@ export function SessionSetup() {
       </div>
       <div className="songs" style={{ overflow: 'auto' }}>
         <div className="panel detail">
+          <div className="field">
+            <span className="label">Your sound</span>
+            <div className="voice-pick" role="radiogroup" aria-label="Your sound">
+              {LEAD_ORDER.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={cfg.instrument === id}
+                  onClick={() => {
+                    set({ instrument: id });
+                    game().previewVoice(id);
+                  }}
+                >
+                  <b>{LEAD_NAMES[id]}</b>
+                  <span>{LEAD_NOTES[id]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="field">
             <span className="label">Bands</span>
             <div className="presets">
@@ -165,6 +197,15 @@ export function SessionSetup() {
             </div>
           </div>
           <div className="field">
+            <span className="label">On the keys</span>
+            <div className="seg even" role="group" aria-label="On the keys">
+              {MARK_ORDER.map((m) => (
+                <button key={m} aria-pressed={cfg.marks === m} onClick={() => set({ marks: m })}>{MARK_NAMES[m]}</button>
+              ))}
+            </div>
+            <span className="hint">Every key of the scale is marked in red pencil, the tonic filled; a blue rule marks the notes of the band's chord.</span>
+          </div>
+          <div className="field">
             <span className="label">Groove</span>
             <div className="grooves">
               {GROOVE_ORDER.map((id) => (
@@ -200,12 +241,27 @@ export function SessionSetup() {
 export function SessionHudView() {
   const h = useStore(sessionHud, (s) => s);
   const stateText = h.muted ? 'Band muted' : h.state === 'waiting' ? 'Play to bring the band in' : h.state === 'breakdown' ? 'Breakdown' : 'Playing';
+  const nextMarks = MARK_ORDER[(MARK_ORDER.indexOf(h.marks) + 1) % MARK_ORDER.length];
   return (
     <div className={`screen hud session-hud ${h.trade ? 'trading' : ''}`}>
       <div className="tl">
         <div className="title">{h.keyName} {h.scaleName}</div>
-        <div className="sub">{h.style} · {h.bpm} BPM</div>
-        {h.lineup && <div className="sub lineup">{h.lineup}</div>}
+        {h.scale.length > 0 && (
+          <div className="scale-strip" aria-label={`The scale: ${h.scale.map((n) => n.name).join(' ')}`}>
+            {h.scale.map((n) => (
+              <span key={n.pc} className={`${n.tonic ? 'tonic' : ''} ${n.chord ? 'chord' : ''}`}>
+                <b>{n.name}</b>
+                <i>{n.degree}</i>
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="sub tempo">
+          {h.style} · {h.bpm} BPM
+          {h.pendingBpm !== null && <span className="pending"> → {h.pendingBpm} {h.trade ? 'at the next call' : 'at the bar'}</span>}
+        </div>
+        {h.lineup && <div className="sub lineup">{h.you} with {h.lineup}</div>}
+        {!h.lineup && h.you && <div className="sub lineup">{h.you}, alone</div>}
         <div className="section" style={{ color: h.state === 'playing' ? 'var(--brass-hi)' : 'var(--ink)' }}>◆ {stateText}</div>
       </div>
       <div className="center">
@@ -246,7 +302,9 @@ export function SessionHudView() {
       <div className="bottom">
         <div className="bl-row">
           <span>Bar {h.bar}</span>
-          <span><kbd>Space</kbd> mute band · <kbd>Esc</kbd> end session</span>
+          <span className="keys-hint">
+            <kbd>−</kbd> <kbd>=</kbd> tempo · <kbd>N</kbd> {MARK_NAMES[nextMarks].toLowerCase()} · <kbd>1</kbd>–<kbd>7</kbd> your sound · <kbd>Space</kbd> mute band · <kbd>Esc</kbd> end
+          </span>
         </div>
       </div>
     </div>

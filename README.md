@@ -49,9 +49,14 @@ busy, close any other app using the keyboard and try again.
   Import any `.mid`: two tracks become two hands, otherwise the split is at C4, and the import says which tracks it
   left out. The library keeps the original pitches. Each time you start a song, the playing part is fitted to
   your current keyboard. An import used on 61 keys can recover the full A0 to C8 range on an 88-key piano.
-- **Session.** Pick a key, a scale and a groove. Play a chord or a bass note with the left hand and the band follows;
-  play softly and it thins out, dig in and it builds. With Trade on, the band's piano plays two bars and you answer in
-  the next two.
+- **Session.** Pick a key, a scale, a groove and your own sound (grand piano, electric piano, organ, clavinet,
+  vibraphone, synth lead or strings). Every key of the scale is marked in red pencil with its note name or scale
+  degree, the tonic filled, and the notes of the band's chord are underlined in blue, so you can see which keys belong
+  to the jam. Play a chord or a bass note with the left hand and the band follows; play softly and it thins out, dig
+  in and it builds. The band has three kits (studio, brushes, drum machine), three basses (electric, upright, synth)
+  and eight keys voices, with eight one-touch bands. With Trade on, the band's piano plays two bars and you answer in
+  the next two. The tempo can be nudged while you play; a jam ends with how long you played and how much of it was in
+  the scale.
 - **Training.** Note Hunt (keyboard geography and sight-reading), Chord Siege (chord shapes in any inversion), Echo
   (play back what you hear), Updraft (touch, pp to ff), Scale Runner (evenness and tempo) and Tandem (hands
   together). Space or Esc pauses a game; leaving one keeps its score if it is a best.
@@ -96,7 +101,9 @@ margin of pieces that have them.
 | Esc | Pause a game, otherwise back |
 | R | Restart the phrase |
 | Q | Riff Repeater |
-| - / = | Speed down / up |
+| - / = | Speed down / up; in a session, tempo down / up from the next bar |
+| N | Session: note names, degrees or colour only on the keys |
+| 1 to 7 | Session: your sound (grand, electric piano, organ, clavinet, vibraphone, synth lead, strings) |
 | A row, with W E T Y U O P for the black keys | Piano from C4 when no MIDI keyboard is connected |
 | Z / X | Octave down / up |
 | Shift / Alt | Loud / soft on the computer keyboard |

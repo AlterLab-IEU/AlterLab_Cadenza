@@ -12,6 +12,9 @@ import { Calibrate } from './Calibrate';
 import { SettingsScreen } from './Settings';
 import { LessonView, LessonsMenu } from './Lessons';
 import { learnHud } from '../modes/learn';
+import { MARK_NAMES } from '../music/scaleMarks';
+import { LEAD_NAMES, LEAD_ORDER } from '../audio/live';
+import { rememberSession } from '../modes/session';
 
 function useShortcuts() {
   useEffect(() => {
@@ -61,9 +64,25 @@ function useShortcuts() {
           app.set({ overlay: 'riff' });
         } else if (e.code === 'Minus') g.learn()?.setSpeed(learnHud.get().speed - 0.05);
         else if (e.code === 'Equal') g.learn()?.setSpeed(learnHud.get().speed + 0.05);
-      } else if (st.screen === 'session' && e.code === 'Space') {
-        e.preventDefault();
-        g.session()?.toggleMute();
+      } else if (st.screen === 'session') {
+        const s = g.session();
+        if (!s) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          s.toggleMute();
+        } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') s.nudgeTempo(-1);
+        else if (e.code === 'Equal' || e.code === 'NumpadAdd') s.nudgeTempo(1);
+        else if (e.code === 'KeyN' && !e.repeat) {
+          const m = s.cycleMarks();
+          rememberSession({ marks: m });
+          g.toast(`The keys show ${MARK_NAMES[m].toLowerCase()}`);
+        } else if (/^Digit[1-7]$/.test(e.code) && !e.repeat) {
+          const id = LEAD_ORDER[Number(e.code.slice(5)) - 1];
+          s.setInstrument(id);
+          g.setPlayerVoice(id);
+          rememberSession({ instrument: id });
+          g.toast(`Your sound: ${LEAD_NAMES[id]}`);
+        }
       } else if (st.screen === 'arcadePlay' && e.code === 'Space') {
         e.preventDefault();
         g.arcadePauseToggle();

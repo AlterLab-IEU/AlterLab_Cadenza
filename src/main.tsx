@@ -50,6 +50,10 @@ function mount(g: Game) {
     if (new URLSearchParams(location.search).get('probe') === 'audio') {
       window.cadenzaAudioProbe = () => import('./qa/audioProbe').then((m) => m.run());
     }
+    // Offline loudness of the jam's instruments, the soloist's and the band's.
+    if (new URLSearchParams(location.search).get('probe') === 'voices') {
+      window.cadenzaVoiceProbe = () => import('./qa/voiceProbe').then((m) => m.run());
+    }
     // Offline song render (films, listening checks): the song as Play mode plays it, sample-accurate on the song clock.
     if (new URLSearchParams(location.search).get('render') === 'song') {
       window.cadenzaRenderSong = (id, tail, seconds) => import('./qa/renderSong').then((m) => m.run(id, tail, seconds));
@@ -74,6 +78,7 @@ declare global {
   interface Window {
     cadenza?: { game: Game; app: typeof app; practice: typeof practice; inject: (midi: number, vel?: number, on?: boolean) => void; describe: () => Record<string, unknown> };
     cadenzaAudioProbe?: () => Promise<import('./qa/audioProbe').ProbeResult>;
+    cadenzaVoiceProbe?: () => Promise<import('./qa/voiceProbe').VoiceProbeResult>;
     cadenzaRenderSong?: (id: string, tail?: number, seconds?: number) => Promise<import('./qa/renderSong').RenderResult>;
   }
 }

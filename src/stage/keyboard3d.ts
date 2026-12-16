@@ -1,6 +1,7 @@
 // The keyboard as a line engraving: paper-white keys with ink outlines, solid ink sharps with a paper highlight,
 // hatched key fronts, and a hatched key slip behind them where the highway's double barline ends. Keys pressed
-// take a blue-pencil hatch, keys asked for take graphite shading, a wrong key takes red pencil.
+// take a blue-pencil hatch, keys asked for take graphite shading, a wrong key takes red pencil. In a jam the keys of
+// the scale carry a teacher's mark: a red pencil ring with the note's name or degree, filled red on the tonic.
 
 import * as THREE from 'three';
 import { BLACK_LEN, BLACK_W, KeyLayout, WHITE_GAP, WHITE_LEN, WHITE_W } from './layout';
@@ -113,6 +114,64 @@ interface Key {
   tintAmt: number;
   tintTarget: THREE.Color;
   tintTargetAmt: number;
+  /** The printed name on a white key (labels setting), hidden while a mark sits there. */
+  label?: THREE.Mesh;
+}
+
+/**
+ * A mark printed on a key top: `scale` a red pencil ring, `tonic` a filled red disc. `inChord` adds a blue rule
+ * under it: the band's chord holds this note now.
+ */
+export interface KeyMark {
+  midi: number;
+  text: string;
+  style: 'scale' | 'tonic';
+  inChord?: boolean;
+}
+
+const MARK_PX = 128;
+const MARK_H = 160;
+/** Mark diameters on a white and a black key top (key widths 0.86 and 0.56): the sharp's fills its width. */
+const MARK_D = { white: 0.66, black: 0.52 };
+
+function markCanvas(m: KeyMark, black: boolean): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = MARK_PX;
+  c.height = MARK_H;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  const r = MARK_PX / 2;
+  const cx = r;
+  const cy = r;
+  const lw = 9;
+  g.beginPath();
+  g.arc(cx, cy, r - lw / 2 - 1, 0, Math.PI * 2);
+  if (m.style === 'tonic') {
+    g.fillStyle = PALETTE.red;
+    g.fill();
+  } else {
+    // paper inside the ring so the name reads over the key's own hatching (ink inside it on a sharp)
+    g.fillStyle = black ? PALETTE.ink : PALETTE.paperBright;
+    g.fill();
+    g.lineWidth = lw;
+    g.strokeStyle = PALETTE.red;
+    g.stroke();
+  }
+  if (m.text) {
+    let px = m.text.length <= 1 ? 66 : m.text.length === 2 ? 56 : 46;
+    const font = (n: number) => `700 ${n}px ${UI_FONT}`;
+    g.font = font(px);
+    while (px > 30 && g.measureText(m.text).width > MARK_PX * 0.68) g.font = font((px -= 2));
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = m.style === 'tonic' || black ? PALETTE.paperBright : PALETTE.ink;
+    g.fillText(m.text, cx, cy + px * 0.05);
+  }
+  if (m.inChord) {
+    // a blue pencil rule under the ring: this note is in the chord the band is playing now
+    g.fillStyle = PALETTE.blue;
+    g.fillRect(MARK_PX * 0.24, MARK_PX + 14, MARK_PX * 0.52, 12);
+  }
+  return c;
 }
 
 export const WHITE_TOP = 0.26;
@@ -127,6 +186,14 @@ export class Keyboard3D {
   private whiteGeo: THREE.BufferGeometry;
   private blackGeo: THREE.BufferGeometry;
   private labelMode: 'off' | 'c' | 'all' = 'c';
+  private marks: KeyMark[] = [];
+  private markSig = '';
+  private markMeshes = new Map<number, THREE.Mesh>();
+  private markTex = new Map<string, THREE.CanvasTexture>();
+  private markGeo = {
+    white: new THREE.PlaneGeometry(MARK_D.white, (MARK_D.white * MARK_H) / MARK_PX),
+    black: new THREE.PlaneGeometry(MARK_D.black, (MARK_D.black * MARK_H) / MARK_PX),
+  };
   layout: KeyLayout;
 
   constructor(layout: KeyLayout, _accent?: THREE.Color) {
@@ -184,6 +251,7 @@ export class Keyboard3D {
       mesh.position.set(0, -h / 2, len / 2);
       pivot.add(mesh);
       const label = this.labelMode === 'all' ? !k.black : this.labelMode === 'c' ? pc(k.midi) === 0 : false;
+      let labelMesh: THREE.Mesh | undefined;
       if (label) {
         const c = textCanvas(noteName(k.midi), { px: 64, weight: 600, color: pc(k.midi) === 0 ? PALETTE.ink : PALETTE.graphite, pad: 8, font: UI_FONT });
         const tex = canvasTexture(c);
@@ -197,10 +265,67 @@ export class Keyboard3D {
         plane.rotation.x = -Math.PI / 2;
         plane.position.set(0, 0.004, len - 0.7);
         pivot.add(plane);
+        labelMesh = plane;
       }
       this.group.add(pivot);
-      this.keys.set(k.midi, { midi: k.midi, black: k.black, pivot, mat, press: 0, pressed: false, tint: new THREE.Color(0, 0, 0), tintAmt: 0, tintTarget: new THREE.Color(0, 0, 0), tintTargetAmt: 0 });
+      this.keys.set(k.midi, { midi: k.midi, black: k.black, pivot, mat, press: 0, pressed: false, tint: new THREE.Color(0, 0, 0), tintAmt: 0, tintTarget: new THREE.Color(0, 0, 0), tintTargetAmt: 0, label: labelMesh });
     }
+    // the keys are new: put the marks back on them
+    for (const mesh of this.markMeshes.values()) (mesh.material as THREE.Material).dispose();
+    this.markMeshes.clear();
+    this.markSig = '';
+    this.setMarks(this.marks);
+  }
+
+  /**
+   * Print marks on key tops (a jam's scale), or clear them with null. Cheap to call every frame: nothing changes
+   * unless the marks do, and a mark that only changes style swaps its texture.
+   */
+  setMarks(list: KeyMark[] | null): void {
+    const next = list ?? [];
+    const sig = next.map((m) => `${m.midi}:${m.text}:${m.style}:${m.inChord ? 1 : 0}`).join(',');
+    if (sig === this.markSig) return;
+    this.markSig = sig;
+    this.marks = next;
+    const want = new Map(next.map((m) => [m.midi, m]));
+    for (const [midi, mesh] of this.markMeshes) {
+      if (want.has(midi)) continue;
+      mesh.parent?.remove(mesh);
+      (mesh.material as THREE.Material).dispose();
+      this.markMeshes.delete(midi);
+    }
+    for (const k of this.keys.values()) if (k.label) k.label.visible = !want.has(k.midi);
+    for (const m of next) {
+      const k = this.keys.get(m.midi);
+      if (!k) continue;
+      const id = `${m.text}|${m.style}|${m.inChord ? 1 : 0}|${k.black ? 'b' : 'w'}`;
+      let tex = this.markTex.get(id);
+      if (!tex) {
+        tex = canvasTexture(markCanvas(m, k.black));
+        this.markTex.set(id, tex);
+      }
+      const have = this.markMeshes.get(m.midi);
+      if (have) {
+        (have.material as THREE.MeshBasicMaterial).map = tex;
+        continue;
+      }
+      const mesh = new THREE.Mesh(
+        k.black ? this.markGeo.black : this.markGeo.white,
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      // near the front of the key, where a finger lands and the camera sees it whole
+      const len = k.black ? BLACK_LEN : WHITE_LEN;
+      const d = k.black ? MARK_D.black : MARK_D.white;
+      mesh.position.set(0, 0.005, len - (k.black ? 0.25 : 0.42) - d * 0.62);
+      k.pivot.add(mesh);
+      this.markMeshes.set(m.midi, mesh);
+    }
+  }
+
+  /** The marks printed now (for QA): key, text and style. */
+  markedKeys(): { midi: number; text: string; style: string; inChord: boolean }[] {
+    return this.marks.filter((m) => this.markMeshes.has(m.midi)).map((m) => ({ midi: m.midi, text: m.text, style: m.style, inChord: !!m.inChord }));
   }
 
   /** Per-frame reset: pressed state and tints are requested again every frame. */
