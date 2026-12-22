@@ -5,10 +5,11 @@
 </p>
 
 <p>
-<a href="#run-it"><img src="https://img.shields.io/badge/plays_in-Chrome_and_Edge-2F5DA8?style=for-the-badge&labelColor=1B1A17" alt="Plays in Chrome and Edge"></a>
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src="https://img.shields.io/badge/play-in_the_browser-2F5DA8?style=for-the-badge&labelColor=1B1A17" alt="Play in the browser"></a>
 <a href="#midi-keyboards"><img src="https://img.shields.io/badge/keyboard-USB_MIDI_or_computer_keys-2F5DA8?style=for-the-badge&labelColor=1B1A17" alt="USB MIDI keyboard or computer keys"></a>
 <a href="#a-tour"><img src="https://img.shields.io/badge/language-English_and_Turkish-24584A?style=for-the-badge&labelColor=1B1A17" alt="English and Turkish"></a>
 <a href="#your-data"><img src="https://img.shields.io/badge/data-stays_on_your_computer-24584A?style=for-the-badge&labelColor=1B1A17" alt="Your data stays on your computer"></a>
+<a href="#credits-and-licences"><img src="https://img.shields.io/badge/licence-PolyForm_Noncommercial-646057?style=for-the-badge&labelColor=1B1A17" alt="Licence: PolyForm Noncommercial 1.0.0"></a>
 </p>
 
 <h3>It starts with three notes</h3>
@@ -16,8 +17,10 @@
 <p><em>Cadenza is a piano learning game for the MIDI keyboard on your desk. Lessons hear what you play.<br>Pieces grow with you, phrase by phrase, under a real engraved score. A band follows your hands.</em></p>
 
 <p>
-<a href="#run-it"><b>Run it »</b></a> ·
-<a href="docs/film/cadenza-launch.mp4">Launch film</a> ·
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><b>Play it now »</b></a> ·
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/">Website</a> ·
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/#film">Launch film</a> ·
+<a href="#run-it">Run it yourself</a> ·
 <a href="#a-tour">A tour</a> ·
 <a href="#the-81-pieces">The 81 pieces</a> ·
 <a href="#how-playing-is-judged">How it judges</a> ·
@@ -25,16 +28,16 @@
 </p>
 
 <p>
-<a href="docs/film/cadenza-launch.mp4"><img src=".github/readme/key-film.svg" height="58" alt="Watch the film: one minute, with sound"></a>
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src=".github/readme/key-play.svg" height="58" alt="Play it now: in the browser, nothing to install"></a>
 &nbsp;&nbsp;
-<a href="#run-it"><img src=".github/readme/key-run.svg" height="58" alt="Play it: Windows, macOS, Linux, in Chrome"></a>
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/#film"><img src=".github/readme/key-film.svg" height="58" alt="Watch the film: one minute, with sound"></a>
 </p>
 
 <br>
 
-<a href="docs/film/cadenza-launch.mp4"><img src=".github/readme/film.webp" width="100%" alt="A silent loop from the launch film: the Minuet in G as a lesson and on the note highway, Mozart, the library, today's practice, a training game, a result."></a>
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/#film"><img src=".github/readme/film.webp" width="100%" alt="A silent loop from the launch film: the Minuet in G as a lesson and on the note highway, Mozart, the library, today's practice, a training game, a result."></a>
 
-<sub>A silent loop from the launch film. <a href="docs/film/cadenza-launch.mp4">The film</a> has sound: Rachmaninoff, Petzold, Schumann, Beethoven, Mozart and Debussy, all played by the app.</sub>
+<sub>A silent loop from the launch film. <a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/#film">The film</a> has sound: Rachmaninoff, Petzold, Schumann, Beethoven, Mozart and Debussy, all played by the app.</sub>
 
 <hr>
 
@@ -95,7 +98,9 @@ Six short games for reading, chords, ear, touch, scales and two hands at once.
 
 ## Run it
 
-You need [Node](https://nodejs.org) 22.12 or later, [pnpm](https://pnpm.io/installation), and Chrome or Edge. A USB MIDI keyboard is the point of it, but the computer keys play too.
+**In the browser.** Open **[the game](https://alterlab-ieu.github.io/AlterLab_Cadenza/play/)** in Chrome or Edge, plug in a keyboard and allow MIDI. There is nothing to install; the first visit loads about 7 MB. Your progress stays in that browser.
+
+**On your own computer.** You need [Node](https://nodejs.org) 22.12 or later, [pnpm](https://pnpm.io/installation), and Chrome or Edge. A USB MIDI keyboard is the point of it, but the computer keys play too.
 
 ```bash
 git clone https://github.com/AlterLab-IEU/AlterLab_Cadenza
@@ -271,7 +276,8 @@ pnpm typecheck
 pnpm test               # music, lessons, backup and restore, and the game played by a bot on a fake clock
 pnpm build:release      # tests, types, then a static site in dist-release/ with credits and notices
 pnpm preview:release    # http://localhost:5231
-pnpm build:site         # the website with the game under play/, in dist-site/, ready for any HTTPS host
+pnpm build:site         # the website with the game under play/, in dist-site/
+pnpm publish:site       # the same, then puts it online (the gh-pages branch)
 ```
 
 | Folder | What is in it |
@@ -283,7 +289,7 @@ pnpm build:site         # the website with the game under play/, in dist-site/, 
 | `tests/` | 459 tests. The rig that plays the game is `tests/helpers/harness.ts` |
 | `scripts/` | Piano set-up, the score importer and its LilyPond sources, the release build |
 | `film/` | How the films are made: the app is stepped frame by frame and plays its own soundtrack |
-| `docs/` | The website, with a first lesson you can play. Open `docs/index.html` |
+| `docs/` | [The website](https://alterlab-ieu.github.io/AlterLab_Cadenza/), with a first lesson you can play |
 
 `pnpm build:release` needs a complete piano bank. Keep the ordinary `dist/` build for local play. Before hosting it, go through the [launch checklist](LAUNCH.md): hardware, players and HTTPS.
 
@@ -304,8 +310,11 @@ The design follows what makes Rocksmith work as a teacher, translated to piano: 
 
 ## Credits and licences
 
-- No licence has been chosen for Cadenza's own code yet. Until there is one, all rights are reserved: © 2026 AlterLab,
-  Izmir University of Economics. The recordings, fonts and scores below keep their own licences.
+- Cadenza's own code, lessons, arrangements and original pieces are under
+  [PolyForm Noncommercial 1.0.0](https://github.com/AlterLab-IEU/AlterLab_Cadenza/blob/main/LICENSE): free for non-commercial use, including study, research,
+  teaching and personal projects. The recordings, fonts and score data listed below keep their own licences.
+
+  Required Notice: Copyright © 2026 AlterLab, Izmir University of Economics (https://github.com/AlterLab-IEU/AlterLab_Cadenza)
 - Piano: Salamander Grand Piano V3, a Yamaha C5 sampled by Alexander Holm, CC BY 3.0; retuned version by Markus
   Fiedler; SFZ by kinwie (github.com/sfzinstruments/SalamanderGrandPiano). The app ships a four-layer cut built by
   `scripts/build-piano.py`; the launch film plays the full library through `film/piano_render.py`. See

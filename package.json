@@ -1,6 +1,8 @@
 {
   "name": "cadenza",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "homepage": "https://alterlab-ieu.github.io/AlterLab_Cadenza/",
   "version": "0.1.0",
   "type": "module",
   "description": "Cadenza: a piano learning game. Lessons, a 3D note highway with difficulty that grows phrase by phrase, a riff repeater, a session band that follows you, and six training games. In English and Turkish. AlterLab R&D.",
@@ -12,6 +14,7 @@
     "build:release": "pnpm test && tsc --noEmit && node scripts/release.mjs",
     "preview:release": "vite preview --outDir dist-release --host localhost --port 5231 --strictPort",
     "build:site": "pnpm build:release && node scripts/site.mjs",
+    "publish:site": "pnpm build:site && node scripts/publish-site.mjs",
     "preview:site": "vite preview --outDir dist-site --host localhost --port 5231 --strictPort",
     "play": "vite build && vite preview --host localhost --port 5230 --strictPort",
     "preview": "vite preview --port 5231 --strictPort",

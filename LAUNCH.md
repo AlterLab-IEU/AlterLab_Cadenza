@@ -51,7 +51,11 @@ No automated check answers these. Watch, and do not help.
 
 `pnpm build:site` runs the tests, builds the release and puts it under `play/` next to the page in `docs/`, all in
 `dist-site/`. `pnpm preview:site` serves that at [localhost:5231](http://localhost:5231/). It is static, every address
-in it is relative, and it needs HTTPS for MIDI, so GitHub Pages or any static host will do. Building it publishes nothing.
+in it is relative, and it needs HTTPS for MIDI. Building it publishes nothing.
+
+`pnpm publish:site` does the same and then puts it online, as one commit on the `gh-pages` branch. GitHub Pages serves that
+branch at [alterlab-ieu.github.io/AlterLab_Cadenza](https://alterlab-ieu.github.io/AlterLab_Cadenza/). A push to `main`
+changes nothing there.
 
 - [ ] On the hosted address: the first page plays its three notes, the film plays, **Play in the browser** opens the game,
       and Chrome asks for MIDI there.
