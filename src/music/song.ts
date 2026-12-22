@@ -43,6 +43,13 @@ export interface Beat {
   beatInBar: number;
 }
 
+/** A slur as printed: play the notes from the onset at `from` to the onset at `to` as one line. */
+export interface Slur {
+  hand: Hand;
+  from: number;
+  to: number;
+}
+
 export interface ChordMark {
   t: number;
   dur: number;
@@ -103,6 +110,8 @@ export interface Song {
   chart?: Backing['chords'];
   /** Sustain pedal, [down, up] in seconds: notes the piano plays for you ring on until the pedal comes up. */
   pedal?: [number, number][];
+  /** Slurs printed in the score, by time. */
+  slurs?: Slur[];
   chordLabels: ChordLabel[];
   range: [number, number];
 }

@@ -18,6 +18,8 @@ export interface SongMeta {
   writtenMeter?: Meter;
   /** Built in but not listed (the launch film's performance). */
   hidden?: boolean;
+  /** The score writes triplets (see Song.tuplets). */
+  tuplets?: boolean;
 }
 
 type Pitch = string | number;
@@ -45,6 +47,7 @@ export class SongBuilder {
   private phrases: { name: string; group: string; fromQ: number; toQ: number }[] = [];
   private chords: { q: number; durQ: number; sym: string }[] = [];
   private pedals: [number, number][] = [];
+  private slurs: [Hand, number, number][] = [];
   /** Tempo changes, [quarter, bpm], sorted; the first is at 0 with the song's bpm. */
   private tempos: [number, number][] = [];
   private backingSpec: {
@@ -111,6 +114,12 @@ export class SongBuilder {
   /** Sustain pedal down at fromQ, up at toQ (quarter notes). */
   pedal(fromQ: number, toQ: number): this {
     this.pedals.push([fromQ, toQ]);
+    return this;
+  }
+
+  /** A slur over one hand, from the onset at fromQ to the onset at toQ (quarter notes). */
+  slur(hand: Hand, fromQ: number, toQ: number): this {
+    this.slurs.push([hand, fromQ, toQ]);
     return this;
   }
 
@@ -214,6 +223,7 @@ export class SongBuilder {
         ? { chart: [...this.chords].sort((a, b) => a.q - b.q).map((c) => ({ t: S(c.q), dur: D(c.q, c.durQ), chord: parseChord(c.sym) })) }
         : {}),
       ...(this.pedals.length ? { pedal: this.pedals.map(([a, b]) => [S(a), S(b)] as [number, number]).sort((x, y) => x[0] - y[0]) } : {}),
+      ...(this.slurs.length ? { slurs: this.slurs.map(([hand, a, z]) => ({ hand, from: S(a), to: S(z) })).sort((x, y) => x.from - y.from) } : {}),
       chordLabels: [],
       range: [Math.min(...midis), Math.max(...midis)],
     };

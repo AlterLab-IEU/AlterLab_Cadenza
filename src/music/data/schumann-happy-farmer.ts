@@ -14,6 +14,7 @@ const data: ScoreData = {
   meter: {"num": 4, "den": 4},
   keyName: "F major",
   source: {"name": "Mutopia Project: schumann-op68-10-gai-laboureur", "typesetter": "Philippe Hézaine", "edition": "Breitkopf & Härtel", "licence": "CC BY-SA 2.5", "checked": "Not cross-checked against a second encoding.", "fixes": []},
+  slurs: [["R", 35.5, 38.0], ["R", 39.5, 42.0], ["R", 43.5, 44.0], ["R", 45.5, 46.0], ["R", 47.5, 50.0], ["R", 59.0, 62.0], ["R", 63.5, 66.0], ["R", 67.5, 68.0], ["R", 69.5, 70.0], ["R", 71.5, 74.0], ["L", 3.5, 10.0], ["L", 11.5, 18.0], ["L", 19.5, 26.0], ["L", 27.5, 34.0], ["L", 35.5, 38.0], ["L", 39.5, 42.0], ["L", 43.5, 44.0], ["L", 45.5, 46.0], ["L", 47.5, 50.0], ["L", 51.5, 58.0], ["L", 59.5, 62.0], ["L", 63.5, 66.0], ["L", 67.5, 68.0], ["L", 69.5, 70.0], ["L", 71.5, 74.0], ["L", 75.5, 82.0]],
   phrases: [
     ["Tune in the left hand", "g0", 0.0, 19.5],
     ["Tune, to C", "g1", 19.5, 35.5],

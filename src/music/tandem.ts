@@ -7,6 +7,7 @@
 // says, at each moment, both, left or right. So every rung is described here as that one pattern (`composite`),
 // and nothing moves: the thumbs stay on C and G, and the only thing to solve is the hands against each other.
 
+import { t } from '../core/i18n';
 import { SongBuilder } from './builder';
 import type { Hand, Song } from './song';
 
@@ -193,7 +194,7 @@ export function sayIt(r: Rung): string {
   const p = period(r);
   return composite(r)
     .filter((s) => s.tick < p)
-    .map((s) => WORD[s.kind])
+    .map((s) => t(WORD[s.kind]))
     .join(', ');
 }
 

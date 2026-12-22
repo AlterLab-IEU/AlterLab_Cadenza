@@ -7,6 +7,10 @@ import { store } from './storage';
 import type { GameCtx } from '../../src/game/context';
 import type { Note, Song } from '../../src/music/song';
 import { LearnController, type LearnConfig, type LearnResults } from '../../src/modes/learn';
+import { settings } from '../../src/core/settings';
+
+// The bot strikes keys and lets go at once: the tests of note length turn the judging on and hold.
+settings.set({ judgeLength: false, lang: 'en' });
 
 /** Seconds, on the audio clock and (times 1000) on performance.now(). */
 export const clock = { t: 10 };
@@ -145,18 +149,20 @@ const UNLOCKED = 5;
 
 /**
  * A careful player: at each onset, one press per key that has a note waiting, on time. `wrongs` extra keys (far
- * below the piece) are struck before each one; `onFrame` can pause, restart or stop frames along the way.
+ * below the piece) are struck before each one; with `hold` each key stays down for that share of its written length; `onFrame` can pause, restart or stop frames along the way.
  */
-export function play(r: Run, opts: { wrongs?: number; maxSeconds?: number; onFrame?: (s: number) => void } = {}): void {
+export function play(r: Run, opts: { wrongs?: number; maxSeconds?: number; onFrame?: (s: number) => void; hold?: number } = {}): void {
   const notes = r.peek.notes;
   let cursor = 0;
   const t0 = clock.t;
   let lastOnset = -Infinity;
   const pressedAt = new Set<number>();
+  const down: { midi: number; until: number }[] = [];
   while (!r.results && clock.t - t0 < (opts.maxSeconds ?? 600)) {
     frame(r);
     const s = songTime(r);
     opts.onFrame?.(s);
+    for (let k = down.length - 1; k >= 0; k--) if (s >= down[k].until) release(r, down.splice(k, 1)[0].midi);
     // a loop pass or a rewind takes the player back
     while (cursor > 0 && notes[cursor - 1].t > s + 0.2) cursor--;
     // Wait mode freezes the clock until the player strikes the entire highlighted cluster, including rolled chords.
@@ -176,7 +182,11 @@ export function play(r: Run, opts: { wrongs?: number; maxSeconds?: number; onFra
       }
       pressedAt.add(n.midi);
       for (let w = 0; w < (opts.wrongs ?? 0); w++) tap(r, 22 + w);
-      tap(r, n.midi);
+      if (opts.hold === undefined) tap(r, n.midi);
+      else {
+        press(r, n.midi);
+        down.push({ midi: n.midi, until: n.t + n.dur * opts.hold });
+      }
     }
   }
 }

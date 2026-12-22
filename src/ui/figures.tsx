@@ -1,6 +1,7 @@
 // Engraved figures for the lessons, in SVG: a keyboard, a staff, the two hands, the note values, dynamics and a
 // rhythm line. Ink on paper, blue pencil for what to play, red pencil for a wrong key, Bravura for music.
 
+import { t } from '../core/i18n';
 import { useEffect, useState } from 'react';
 import { game } from '../game/instance';
 import { makeKey, signatureLetters, spell, type Key } from '../music/keys';
@@ -15,7 +16,6 @@ const PAPER3 = '#E6DFCF';
 const BLUE = '#2F5DA8';
 const BLUE_WASH = '#DCE5F2';
 const RED = '#C2362B';
-const RED_DEEP = '#9A2A22';
 const SERIF = '"EB Garamond Variable", "EB Garamond", Garamond, Georgia, serif';
 const SANS = '"Inter Variable", Inter, system-ui, sans-serif';
 const MUSIC = 'Bravura';
@@ -60,7 +60,7 @@ export function KeysFigure({ f, found, wrong, next }: { f: Extract<Figure, { kin
   const label = (m: number): string | null => {
     const L = f.labels;
     if (!L) return null;
-    if (typeof L === 'object') return L[m] ?? null;
+    if (typeof L === 'object') return L[m] ? t(L[m]) : null;
     if (L === 'all') return LETTER[pc(m)];
     if (L === 'c') return pc(m) === 0 ? `C${Math.floor(m / 12) - 1}` : null;
     return isBlack(m) ? null : LETTER[pc(m)];
@@ -80,7 +80,7 @@ export function KeysFigure({ f, found, wrong, next }: { f: Extract<Figure, { kin
   }
   return (
     <figure className="fig">
-      <svg viewBox={`-2 0 ${width + 4} ${H}`} width="100%" style={{ maxWidth: width + 4 }} role="img" aria-label="Keyboard diagram">
+      <svg viewBox={`-2 0 ${width + 4} ${H}`} width="100%" style={{ maxWidth: width + 4 }} role="img" aria-label={t('Keyboard diagram')}>
         <g transform={`translate(0 ${top})`}>
           {whites.map((m) => {
             const k = markOf(m);
@@ -127,7 +127,7 @@ export function KeysFigure({ f, found, wrong, next }: { f: Extract<Figure, { kin
               const m = +ms;
               const x = isBlack(m) ? xOf(m) + BW / 2 : (xw.get(m) ?? 0) + WW / 2;
               return (
-                <text key={`f${m}`} x={x} y={fingerY(m)} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontWeight={640} fontSize={18} fill={RED_DEEP}>
+                <text key={`f${m}`} x={x} y={fingerY(m)} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontWeight={640} fontSize={18} fill={INK}>
                   {n}
                 </text>
               );
@@ -149,17 +149,17 @@ export function KeysFigure({ f, found, wrong, next }: { f: Extract<Figure, { kin
             const x0 = cx(a);
             const x1 = cx(b);
             return (
-              <g key={`s${i}`} stroke={RED_DEEP} fill="none" strokeWidth={1.2}>
+              <g key={`s${i}`} stroke={INK} fill="none" strokeWidth={1.2}>
                 <path d={`M${x0} ${WH + 6} Q${(x0 + x1) / 2} ${WH + 22} ${x1} ${WH + 6}`} />
-                <text x={(x0 + x1) / 2} y={WH + 31} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontSize={13} fill={RED_DEEP} stroke="none">
-                  {lab}
+                <text x={(x0 + x1) / 2} y={WH + 31} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontSize={13} fill={INK} stroke="none">
+                  {t(String(lab))}
                 </text>
               </g>
             );
           })}
         </g>
       </svg>
-      {f.caption && <figcaption>{f.caption}</figcaption>}
+      {f.caption && <figcaption>{t(f.caption)}</figcaption>}
     </figure>
   );
 }
@@ -244,7 +244,7 @@ export function StaffFigure(props: { clef: 'treble' | 'bass' | 'grand'; notes?: 
   const digits = (n: number) => String(n).split('').map((d) => String.fromCharCode(0xe080 + +d)).join('');
   return (
     <figure className="fig">
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W * (props.big ? 1 : 1.25) }} role="img" aria-label="Staff">
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W * (props.big ? 1 : 1.25) }} role="img" aria-label={t('Staff')}>
         {staffTops.map((top) => [0, 1, 2, 3, 4].map((i) => <line key={`${top}-${i}`} x1={x0} x2={W - 4} y1={top + i * sp} y2={top + i * sp} stroke={INK} strokeWidth={1} opacity={0.85} />))}
         <line x1={x0} x2={x0} y1={trebleTop} y2={bassTop + sp * 4} stroke={INK} strokeWidth={1.4} />
         <line x1={W - 4} x2={W - 4} y1={trebleTop} y2={bassTop + sp * 4} stroke={INK} strokeWidth={1.2} />
@@ -329,7 +329,7 @@ export function HandFigure({ caption }: { caption?: string }) {
         ))}
         <path d="M24 108 L 132 108" stroke={PAPER} strokeWidth={4} />
         {fingers.map((f) => (
-          <text key={`n${f.n}`} transform={mirror ? `translate(${2 * (f.x + f.w / 2)} 0) scale(-1 1)` : undefined} x={f.x + f.w / 2} y={f.y - 8 + (f.n === 1 ? 4 : 0)} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontWeight={640} fontSize={22} fill={RED_DEEP}>
+          <text key={`n${f.n}`} transform={mirror ? `translate(${2 * (f.x + f.w / 2)} 0) scale(-1 1)` : undefined} x={f.x + f.w / 2} y={f.y - 8 + (f.n === 1 ? 4 : 0)} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontWeight={640} fontSize={22} fill={INK}>
             {f.n}
           </text>
         ))}
@@ -338,11 +338,11 @@ export function HandFigure({ caption }: { caption?: string }) {
   };
   return (
     <figure className="fig">
-      <svg viewBox="0 -6 360 206" width="100%" style={{ maxWidth: 460 }} role="img" aria-label="Finger numbers: thumb 1 to little finger 5 on both hands">
+      <svg viewBox="0 -6 360 206" width="100%" style={{ maxWidth: 460 }} role="img" aria-label={t('Finger numbers: thumb 1 to little finger 5 on both hands')}>
         {hand(true, 8)}
         {hand(false, 200)}
-        <text x={83} y={204} textAnchor="middle" fontFamily={SANS} fontSize={11} fontWeight={600} letterSpacing="0.14em" fill={INK2}>LEFT HAND</text>
-        <text x={275} y={204} textAnchor="middle" fontFamily={SANS} fontSize={11} fontWeight={600} letterSpacing="0.14em" fill={INK2}>RIGHT HAND</text>
+        <text x={83} y={204} textAnchor="middle" fontFamily={SANS} fontSize={11} fontWeight={600} letterSpacing="0.14em" fill={INK2}>{t('LEFT HAND')}</text>
+        <text x={275} y={204} textAnchor="middle" fontFamily={SANS} fontSize={11} fontWeight={600} letterSpacing="0.14em" fill={INK2}>{t('RIGHT HAND')}</text>
       </svg>
       {caption && <figcaption>{caption}</figcaption>}
     </figure>
@@ -362,19 +362,19 @@ export function ValuesFigure({ caption }: { caption?: string }) {
   const BW = 66; // one beat
   return (
     <figure className="fig">
-      <svg viewBox="0 0 430 236" width="100%" style={{ maxWidth: 520 }} role="img" aria-label="Note values against four beats">
+      <svg viewBox="0 0 430 236" width="100%" style={{ maxWidth: 520 }} role="img" aria-label={t('Note values against four beats')}>
         {[0, 1, 2, 3].map((b) => (
           <g key={b}>
             <line x1={X0 + b * BW} x2={X0 + b * BW} y1={22} y2={228} stroke={INK2} strokeDasharray="2 4" strokeWidth={0.8} />
-            <text x={X0 + b * BW + 4} y={16} fontFamily={SERIF} fontStyle="italic" fontSize={15} fill={RED_DEEP}>{b + 1}</text>
+            <text x={X0 + b * BW + 4} y={16} fontFamily={SERIF} fontStyle="italic" fontSize={15} fill={INK}>{b + 1}</text>
           </g>
         ))}
         {rows.map((r, i) => {
           const y = 66 + i * 52;
           return (
             <g key={r.name}>
-              <text x={0} y={y - 6} fontFamily={SERIF} fontStyle="italic" fontSize={17} fill={INK}>{r.name}</text>
-              <text x={0} y={y + 12} fontFamily={SANS} fontSize={12} fill={INK2}>{r.beats}</text>
+              <text x={0} y={y - 6} fontFamily={SERIF} fontStyle="italic" fontSize={17} fill={INK}>{t(r.name)}</text>
+              <text x={0} y={y + 12} fontFamily={SANS} fontSize={12} fill={INK2}>{t(r.beats)}</text>
               {Array.from({ length: r.n }, (_, k) => (
                 <g key={k}>
                   <text x={X0 + 6 + (k * 4 * BW) / r.n} y={y + 4} fontFamily={MUSIC} fontSize={36} fill={INK}>{r.glyph}</text>
@@ -403,7 +403,7 @@ export function DynamicsFigure({ caption, vel }: { caption?: string; vel?: numbe
   ];
   return (
     <figure className="fig">
-      <svg viewBox="0 0 480 200" width="100%" style={{ maxWidth: 560 }} role="img" aria-label="Dynamic markings from pianissimo to fortissimo">
+      <svg viewBox="0 0 480 200" width="100%" style={{ maxWidth: 560 }} role="img" aria-label={t('Dynamic markings from pianissimo to fortissimo')}>
         {levels.map((l, i) => {
           const x = 10 + i * 78;
           const h = 22 + i * 14;
@@ -413,7 +413,7 @@ export function DynamicsFigure({ caption, vel }: { caption?: string; vel?: numbe
               <rect x={x} y={110 - h} width={44} height={h} fill={on ? BLUE_WASH : PAPER} stroke={on ? BLUE : INK} strokeWidth={on ? 2 : 1} />
               <text x={x + 22} y={142} textAnchor="middle" fontFamily={MUSIC} fontSize={30} fill={on ? BLUE : INK}>{l.g}</text>
               <text x={x + 22} y={168} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontSize={13} fill={INK}>{l.it}</text>
-              <text x={x + 22} y={184} textAnchor="middle" fontFamily={SANS} fontSize={10.5} fill={INK2}>{l.en}</text>
+              <text x={x + 22} y={184} textAnchor="middle" fontFamily={SANS} fontSize={10.5} fill={INK2}>{t(l.en)}</text>
             </g>
           );
         })}
@@ -441,7 +441,7 @@ export function RhythmFigure({ pattern, rests = [], beats, meter = 4, marks, bea
   for (let b = 0; b < beats; b++) counts.push(String((b % meter) + 1));
   return (
     <figure className="fig">
-      <svg viewBox={`0 0 ${W} 132`} width="100%" style={{ maxWidth: W * 1.1 }} role="img" aria-label="Rhythm">
+      <svg viewBox={`0 0 ${W} 132`} width="100%" style={{ maxWidth: W * 1.1 }} role="img" aria-label={t('Rhythm')}>
         <line x1={X0 - 10} x2={W - 8} y1={60} y2={60} stroke={INK} strokeWidth={1} />
         {Array.from({ length: Math.floor(beats / meter) + 1 }, (_, b) => (
           <line key={b} x1={X0 - 10 + b * meter * BW} x2={X0 - 10 + b * meter * BW} y1={44} y2={76} stroke={INK} strokeWidth={b === 0 ? 1.6 : 1} />
@@ -460,15 +460,15 @@ export function RhythmFigure({ pattern, rests = [], beats, meter = 4, marks, bea
               <text x={x} y={60} fontFamily={MUSIC} fontSize={34} fill={m === 'miss' ? RED : m ? BLUE : INK}>{glyphFor(duration)}</text>
               {(duration === 1.5 || duration === 3) && <text x={x + 15} y={56} fontFamily={MUSIC} fontSize={34} fill={INK}>{'\uE1E7'}</text>}
               {m === 'hit' && <path d={`M${x - 2} 98 l5 6 l11 -14`} fill="none" stroke={BLUE} strokeWidth={2.2} strokeLinecap="round" />}
-              {(m === 'early' || m === 'late') && (
-                <text x={x + 5} y={104} textAnchor="middle" fontFamily={SANS} fontSize={10.5} fontWeight={600} fill={INK2}>{m}</text>
+              {(m === 'early' || m === 'late' || m === 'short') && (
+                <text x={x + 5} y={104} textAnchor="middle" fontFamily={SANS} fontSize={10.5} fontWeight={600} fill={m === 'short' ? RED : INK2}>{t(m === 'early' ? 'early' : m === 'late' ? 'late' : 'too short')}</text>
               )}
               {m === 'miss' && <ellipse cx={x + 6} cy={55} rx={13} ry={10} fill="none" stroke={RED} strokeWidth={1.8} />}
             </g>
           );
         })}
         {counts.map((c, b) => (
-          <text key={b} x={X0 + b * BW + 5} y={124} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontSize={15} fill={beat === b ? RED : INK2} fontWeight={beat === b ? 700 : 400}>
+          <text key={b} x={X0 + b * BW + 5} y={124} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontSize={15} fill={beat === b ? BLUE : INK2} fontWeight={beat === b ? 700 : 400}>
             {c}
           </text>
         ))}

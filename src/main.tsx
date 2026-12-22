@@ -2,11 +2,12 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/eb-garamond/index.css';
 import '@fontsource-variable/inter/index.css';
 import '@fontsource/bravura/index.css';
-import garamondItalic from '@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-italic.woff2?url';
+import '@fontsource-variable/eb-garamond/wght-italic.css';
 import './styles.css';
 import { Game, app } from './game/game';
 import { setGame } from './game/instance';
 import { practice } from './core/practice';
+import { t } from './core/i18n';
 import { App } from './ui/App';
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
@@ -23,9 +24,9 @@ function start() {
       <main className="screen boot interactive" role="alert">
         <div className="inner">
           <h1 className="wordmark">Cadenza</h1>
-          <p className="tagline">{graphics ? 'The piano needs WebGL 2.' : 'The piano could not start.'}</p>
-          <p>{graphics ? 'Enable graphics acceleration in your browser and restart it, or try another device.' : 'Reload the page or try a current version of Chrome or Edge.'}</p>
-          <button className="btn primary" onClick={() => location.reload()}>Reload</button>
+          <p className="tagline">{t(graphics ? 'The piano needs WebGL 2.' : 'The piano could not start.')}</p>
+          <p>{t(graphics ? 'Enable graphics acceleration in your browser and restart it, or try another device.' : 'Reload the page or try a current version of Chrome or Edge.')}</p>
+          <button className="btn primary" onClick={() => location.reload()}>{t('Reload')}</button>
         </div>
       </main>,
     );
@@ -60,15 +61,13 @@ function mount(g: Game) {
     }
   }
 
-  // Canvas labels draw with these faces, so load them before the stage paints its first text.
-  // The variable italic ships without a stylesheet; register it by hand so italic text never falls back to a
-  // synthesised slant.
-  const italic = new FontFace('EB Garamond Variable', `url(${garamondItalic}) format('woff2')`, { style: 'italic', weight: '400 800' });
-  document.fonts.add(italic);
+  // Canvas labels draw with these faces, so load them before the stage paints its first text. The Turkish letters
+  // (ğ ı İ ş) sit in the extended Latin files, which a browser only fetches when it is asked for one of them.
+  const sample = 'aC4 ğıİş';
   void Promise.all([
-    italic.load(),
-    document.fonts.load('600 64px "EB Garamond Variable"'),
-    document.fonts.load('500 32px "Inter Variable"'),
+    document.fonts.load('italic 500 40px "EB Garamond Variable"', sample),
+    document.fonts.load('600 64px "EB Garamond Variable"', sample),
+    document.fonts.load('500 32px "Inter Variable"', sample),
     document.fonts.load('48px Bravura'),
   ]).then(() => g.stage.clearLabels(), () => g.stage.clearLabels());
   root.render(<App />);

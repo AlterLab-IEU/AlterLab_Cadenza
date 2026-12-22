@@ -6,6 +6,7 @@ import { Midi } from '@tonejs/midi';
 import { assignTiers, computeChordLabels, groupPhrasesBySignature } from './difficulty';
 import type { Beat, Hand, Note, Phrase, Song } from './song';
 import { detectKey } from './theory';
+import type { HandChoice } from '../core/midiStore';
 
 interface RawNote {
   midi: number;
@@ -51,8 +52,22 @@ export interface ImportReport {
   shiftOctaves: number;
   foldedNotes: number;
   droppedDuplicates: number;
-  /** Pitched tracks in the file that were not used (two tracks become the two hands). */
+  /** Pitched tracks in the file that were not used. */
   droppedTracks: number;
+  /** Their names. */
+  leftOut: string[];
+}
+
+export interface TrackInfo {
+  /** Place among the file's pitched tracks: what a HandChoice refers to. */
+  index: number;
+  name: string;
+  instrument: string;
+  notes: number;
+  low: number;
+  high: number;
+  /** Seconds of music in it. */
+  length: number;
 }
 
 /** Check imported files and backups with the same parser, without building an arrangement for the backup preview. */
@@ -63,30 +78,46 @@ export function readMidi(buf: ArrayBuffer) {
   return { midi, tracks };
 }
 
-/** Keep the library copy at written pitch. Only callers requesting an explicitly fitted copy pass a range. */
-export function songFromMidi(buf: ArrayBuffer, fileName: string, range?: [number, number]): { song: Song; report: ImportReport } {
-  const { midi, tracks } = readMidi(buf);
-  const ranked = [...tracks].sort((a, b) => {
-    const pa = a.instrument.family === 'piano' ? 1 : 0;
-    const pb = b.instrument.family === 'piano' ? 1 : 0;
-    return pb - pa || b.notes.length - a.notes.length;
+const nameOf = (t: { name: string; instrument: { name: string } }, i: number): string => t.name.trim() || `${t.instrument.name || 'Track'} ${i + 1}`;
+
+/** The pitched tracks of a file, and which hand each would play if nobody said otherwise. */
+export function midiTracks(buf: ArrayBuffer): { tracks: TrackInfo[]; suggested: HandChoice } {
+  const { tracks } = readMidi(buf);
+  const info = tracks.map((t, index) => {
+    const ms = t.notes.map((n) => n.midi);
+    return {
+      index, name: nameOf(t, index), instrument: t.instrument.name, notes: ms.length, low: Math.min(...ms), high: Math.max(...ms),
+      length: Math.max(...t.notes.map((n) => n.time + n.duration)),
+    };
   });
+  const order = tracks.map((t, i) => ({ i, piano: t.instrument.family === 'piano' ? 1 : 0, n: t.notes.length, mean: t.notes.reduce((s, x) => s + x.midi, 0) / t.notes.length }))
+    .sort((a, b) => b.piano - a.piano || b.n - a.n);
+  // two tracks of comparable size are the two hands, the higher one the right; otherwise one track holds both
+  if (order.length >= 2 && order[1].n >= order[0].n * 0.15) {
+    const [hi, lo] = order[0].mean >= order[1].mean ? [order[0], order[1]] : [order[1], order[0]];
+    return { tracks: info, suggested: { right: [hi.i], left: [lo.i] } };
+  }
+  return { tracks: info, suggested: { right: [order[0].i], left: [order[0].i], split: 60 } };
+}
+
+/**
+ * Keep the library copy at written pitch. Only callers requesting an explicitly fitted copy pass a range. `hands`
+ * says which tracks each hand plays; a track given to both is split at `hands.split`.
+ */
+export function songFromMidi(buf: ArrayBuffer, fileName: string, range?: [number, number], hands?: HandChoice): { song: Song; report: ImportReport } {
+  const { midi, tracks } = readMidi(buf);
+  const valid = (c?: HandChoice): c is HandChoice => !!c && [...c.right, ...c.left].some((i) => i >= 0 && i < tracks.length);
+  const choice = valid(hands) ? hands : midiTracks(buf).suggested;
   const raw: RawNote[] = [];
   const used: string[] = [];
-  const avg = (t: (typeof tracks)[number]) => t.notes.reduce((s, n) => s + n.midi, 0) / t.notes.length;
-  if (ranked.length >= 2 && ranked[1].notes.length >= ranked[0].notes.length * 0.15) {
-    const [a, b] = [ranked[0], ranked[1]];
-    const [hiT, loT] = avg(a) >= avg(b) ? [a, b] : [b, a];
-    for (const n of hiT.notes) raw.push({ midi: n.midi, t: n.time, dur: n.duration, vel: Math.round(n.velocity * 127), hand: 'R' });
-    for (const n of loT.notes) raw.push({ midi: n.midi, t: n.time, dur: n.duration, vel: Math.round(n.velocity * 127), hand: 'L' });
-    used.push(hiT.name || 'Track (right hand)', loT.name || 'Track (left hand)');
-  } else {
-    const t = ranked[0];
-    for (const n of t.notes) {
-      raw.push({ midi: n.midi, t: n.time, dur: n.duration, vel: Math.round(n.velocity * 127), hand: n.midi >= 60 ? 'R' : 'L' });
-    }
-    used.push(t.name || 'Track 1 (split at middle C)');
-  }
+  tracks.forEach((t, i) => {
+    const r = choice.right.includes(i);
+    const l = choice.left.includes(i);
+    if (!r && !l) return;
+    const split = choice.split ?? 60;
+    for (const n of t.notes) raw.push({ midi: n.midi, t: n.time, dur: n.duration, vel: Math.round(n.velocity * 127), hand: r && l ? (n.midi >= split ? 'R' : 'L') : r ? 'R' : 'L' });
+    used.push(nameOf(t, i));
+  });
   raw.sort((a, b) => a.t - b.t || a.midi - b.midi);
 
   const { shift, folded } = range ? fitRange(raw, range[0], range[1]) : { shift: 0, folded: 0 };
@@ -155,11 +186,11 @@ export function songFromMidi(buf: ArrayBuffer, fileName: string, range?: [number
   const song: Song = {
     id: `midi-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${notes.length}`,
     title,
-    composer: 'Imported MIDI',
-    credit: `From ${fileName}.`,
+    composer: 'Imported file',
+    credit: fileName,
     category: 'imported',
     stars: Math.min(5, Math.max(1, Math.round(notes.length / Math.max(1, lastEnd) / 1.6))),
-    description: `${notes.length} notes, ${Math.round(lastEnd)} s. ${used.join(' + ')}.`,
+    description: used.join(' + '),
     bpm: Math.round(bpm),
     meter: { num, den },
     beatDur,
@@ -176,5 +207,5 @@ export function songFromMidi(buf: ArrayBuffer, fileName: string, range?: [number
   groupPhrasesBySignature(song);
   assignTiers(song);
   song.chordLabels = computeChordLabels(song);
-  return { song, report: { tracksUsed: used, shiftOctaves: shift, foldedNotes: folded, droppedDuplicates: dropped, droppedTracks: tracks.length - used.length } };
+  return { song, report: { tracksUsed: used, shiftOctaves: shift, foldedNotes: folded, droppedDuplicates: dropped, droppedTracks: tracks.length - used.length, leftOut: tracks.map(nameOf).filter((_, i) => !choice.right.includes(i) && !choice.left.includes(i)) } };
 }

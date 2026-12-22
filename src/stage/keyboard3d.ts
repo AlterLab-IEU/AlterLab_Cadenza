@@ -1,7 +1,7 @@
 // The keyboard as a line engraving: paper-white keys with ink outlines, solid ink sharps with a paper highlight,
 // hatched key fronts, and a hatched key slip behind them where the highway's double barline ends. Keys pressed
 // take a blue-pencil hatch, keys asked for take graphite shading, a wrong key takes red pencil. In a jam the keys of
-// the scale carry a teacher's mark: a red pencil ring with the note's name or degree, filled red on the tonic.
+// the scale carry a teacher's mark: an ink ring with the note's name or degree, filled on the tonic.
 
 import * as THREE from 'three';
 import { BLACK_LEN, BLACK_W, KeyLayout, WHITE_GAP, WHITE_LEN, WHITE_W } from './layout';
@@ -119,7 +119,7 @@ interface Key {
 }
 
 /**
- * A mark printed on a key top: `scale` a red pencil ring, `tonic` a filled red disc. `inChord` adds a blue rule
+ * A mark printed on a key top: `scale` an ink ring, `tonic` a filled disc. `inChord` adds a blue rule
  * under it: the band's chord holds this note now.
  */
 export interface KeyMark {
@@ -146,14 +146,14 @@ function markCanvas(m: KeyMark, black: boolean): HTMLCanvasElement {
   g.beginPath();
   g.arc(cx, cy, r - lw / 2 - 1, 0, Math.PI * 2);
   if (m.style === 'tonic') {
-    g.fillStyle = PALETTE.red;
+    g.fillStyle = black ? PALETTE.paperBright : PALETTE.ink;
     g.fill();
   } else {
     // paper inside the ring so the name reads over the key's own hatching (ink inside it on a sharp)
     g.fillStyle = black ? PALETTE.ink : PALETTE.paperBright;
     g.fill();
     g.lineWidth = lw;
-    g.strokeStyle = PALETTE.red;
+    g.strokeStyle = black ? PALETTE.paperBright : PALETTE.ink;
     g.stroke();
   }
   if (m.text) {
@@ -163,7 +163,7 @@ function markCanvas(m: KeyMark, black: boolean): HTMLCanvasElement {
     while (px > 30 && g.measureText(m.text).width > MARK_PX * 0.68) g.font = font((px -= 2));
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillStyle = m.style === 'tonic' || black ? PALETTE.paperBright : PALETTE.ink;
+    g.fillStyle = (m.style === 'tonic') !== black ? PALETTE.paperBright : PALETTE.ink;
     g.fillText(m.text, cx, cy + px * 0.05);
   }
   if (m.inChord) {

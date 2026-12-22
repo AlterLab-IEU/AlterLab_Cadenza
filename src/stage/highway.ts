@@ -48,7 +48,8 @@ const NOTE_VERT = /* glsl */ `
   }
 `;
 
-// Notes are engraved bars: solid ink for the right hand, an ink outline around paper for the left. Held notes take
+// Notes are engraved bars: solid ink for the right hand, a bottle-green outline around a lighter wash for the left, so
+// the hands differ in shape, in weight and in colour, and neither sinks into the paper. Held notes take
 // a blue-pencil wash, misses turn to red pencil, ghosts (the other hand, or notes played for you) are faint
 // graphite outlines. Every state is a flat colour: nothing pulses.
 const NOTE_FRAG = /* glsl */ `
@@ -75,9 +76,9 @@ const NOTE_FRAG = /* glsl */ `
     float topFace = step(0.5, vLocalN.y);
     vec3 ink = vColor;
     float open = vOpen;
-    vec3 fill = mix(ink, uPaper, open);
+    vec3 fill = mix(ink, uPaper, open * 0.6);
     if (state > 0.5 && state < 1.5) {
-      fill = open > 0.5 ? mix(uPaper, uBlue, 0.22) : mix(ink, uBlue, 0.45);
+      fill = open > 0.5 ? mix(uPaper, uBlue, 0.5) : mix(ink, uBlue, 0.45);
     } else if (state > 1.5 && state < 2.5) {
       ink = uRed;
       fill = mix(uPaper, uRed, 0.12);
@@ -87,7 +88,7 @@ const NOTE_FRAG = /* glsl */ `
       fill = mix(uPaper, ink, 0.08);
       open = 1.0;
     }
-    float rimW = mix(0.035, 0.06, open);
+    float rimW = mix(0.035, 0.085, open);
     float rim = 1.0 - smoothstep(rimW - aa, rimW + aa, edge);
     vec3 col = mix(fill, ink, rim);
     // The sides read as the thickness of the ink: a little darker than the top, never lit.
@@ -138,7 +139,7 @@ const HEAD_FRAG = /* glsl */ `
     float outer = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
     if (outer <= 0.001) discard;
     vec2 q = mat2(cs, sn, -sn, cs) * vUv;
-    float ri = length(q / vec2(0.3, 0.17));
+    float ri = length(q / vec2(0.28, 0.15));
     float hole = (1.0 - smoothstep(1.0 - aa * 1.6, 1.0 + aa * 1.6, ri)) * open;
     vec3 col = mix(vHeadCol, uPaper, hole);
     ${fogChunk}
@@ -349,8 +350,8 @@ export class Highway {
           uWhiteOffset: { value: 0 },
           uLen: { value: HIGHWAY_LEN },
           uPaper: { value: paper },
-          // black-key lanes: paper shade with a touch of graphite, about 12 % under the paper (it was 3 %)
-          uPaper2: { value: new THREE.Color(PALETTE.paperShade).lerp(new THREE.Color(PALETTE.graphite), 0.09) },
+          // black-key lanes: paper shade with a touch of graphite, about 8 % under the paper: enough to follow a lane, not enough to swallow a left-hand note
+          uPaper2: { value: new THREE.Color(PALETTE.paperShade).lerp(new THREE.Color(PALETTE.graphite), 0.05) },
           uInk: { value: ink },
           ...fogUniforms,
         },

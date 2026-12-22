@@ -18,6 +18,39 @@ import burgmullerArabesque from './data/burgmuller-arabesque';
 import joplinMaple from './data/joplin-maple-leaf';
 import rachPrelude from './data/rach-prelude-3-2';
 import rachFilm from './data/rach-prelude-film';
+import bachInvention13 from './data/bach-invention-13';
+import bachInvention8 from './data/bach-invention-8';
+import bachMinuetGm from './data/bach-minuet-gm';
+import bachMusette from './data/bach-musette';
+import bachPrelude939 from './data/bach-prelude-939';
+import bachPreludeCFull from './data/bach-prelude-c-full';
+import beethovenMoonlight1 from './data/beethoven-moonlight-1';
+import beethovenOp4922 from './data/beethoven-op49-2-2';
+import beethovenPathetique2 from './data/beethoven-pathetique-2';
+import brahmsWaltz15 from './data/brahms-waltz-15';
+import burgmullerBallade from './data/burgmuller-ballade';
+import burgmullerCandeur from './data/burgmuller-candeur';
+import burgmullerInnocence from './data/burgmuller-innocence';
+import chopinPrelude15 from './data/chopin-prelude-15';
+import chopinPrelude20 from './data/chopin-prelude-20';
+import chopinPrelude6 from './data/chopin-prelude-6';
+import debussyClairDeLune from './data/debussy-clair-de-lune';
+import furEliseFull from './data/fur-elise-full';
+import joplinEasyWinners from './data/joplin-easy-winners';
+import joplinPineapple from './data/joplin-pineapple';
+import lisztConsolation3 from './data/liszt-consolation-3';
+import mozartAllaTurca from './data/mozart-alla-turca';
+import mozartMinuetK2 from './data/mozart-minuet-k2';
+import satieGnossienne1 from './data/satie-gnossienne-1';
+import satieGymnopedie3 from './data/satie-gymnopedie-3';
+import schubertMoment3 from './data/schubert-moment-3';
+import schumannForeignLands from './data/schumann-foreign-lands';
+import schumannSoldiersMarch from './data/schumann-soldiers-march';
+import schumannTraumerei from './data/schumann-traumerei';
+import schumannWildRider from './data/schumann-wild-rider';
+import tchaikovskyMorningPrayer from './data/tchaikovsky-morning-prayer';
+import tchaikovskyOldFrench from './data/tchaikovsky-old-french';
+import tchaikovskyWoodenSoldiers from './data/tchaikovsky-wooden-soldiers';
 
 export interface ScoreSource {
   name: string;
@@ -45,6 +78,12 @@ export interface ScoreData {
   source: ScoreSource;
   /** Tempo changes written in the score, [quarter, bpm]. */
   tempos?: [number, number][];
+  /** The score writes triplets: they are engraved with a 3. */
+  tuplets?: boolean;
+  /** Slurs as printed, [hand, from quarter, to quarter]: both ends are notes of that hand. */
+  slurs?: [Hand, number, number][];
+  /** Pedal marks as printed, [down, up] in quarters. */
+  pedal?: [number, number][];
   /** [name, difficulty group, from quarter, to quarter] */
   phrases: [string, string, number, number][];
   /** [quarter, midi, duration in quarters, velocity, hand] */
@@ -65,16 +104,20 @@ export function songFromScore(d: ScoreData): Song {
     keyName: d.keyName,
     ...(d.writtenMeter ? { writtenMeter: d.writtenMeter } : {}),
     ...(d.hidden ? { hidden: true } : {}),
+    ...(d.tuplets ? { tuplets: true } : {}),
   });
   for (const [q, bpm] of d.tempos ?? []) b.tempo(q, bpm);
   for (const [q, midi, dur, vel, hand] of d.notes) b.note(hand, midi, q, dur, vel);
   for (const [name, group, from, to] of d.phrases) b.phrase(name, group, from, to);
+  for (const [hand, from, to] of d.slurs ?? []) b.slur(hand, from, to);
+  for (const [down, up] of d.pedal ?? []) b.pedal(down, up);
   return b.build();
 }
 
 export const SCORES: ScoreData[] = [
   bachMinuet, bachInvention, chopinPrelude7, chopinPrelude4, chopinNocturne, joplinEntertainer,
   schumannMelody, schumannFarmer, satieGymnopedie, clementiSonatina, mozartK545, burgmullerArabesque, joplinMaple, rachPrelude, rachFilm,
+  bachInvention13, bachInvention8, bachMinuetGm, bachMusette, bachPrelude939, bachPreludeCFull, beethovenMoonlight1, beethovenOp4922, beethovenPathetique2, brahmsWaltz15, burgmullerBallade, burgmullerCandeur, burgmullerInnocence, chopinPrelude15, chopinPrelude20, chopinPrelude6, debussyClairDeLune, furEliseFull, joplinEasyWinners, joplinPineapple, lisztConsolation3, mozartAllaTurca, mozartMinuetK2, satieGnossienne1, satieGymnopedie3, schubertMoment3, schumannForeignLands, schumannSoldiersMarch, schumannTraumerei, schumannWildRider, tchaikovskyMorningPrayer, tchaikovskyOldFrench, tchaikovskyWoodenSoldiers,
 ];
 
 export const classicalSongs = (): Song[] => SCORES.map(songFromScore);

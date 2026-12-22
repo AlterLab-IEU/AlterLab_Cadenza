@@ -9,6 +9,8 @@ export interface SongProgress {
   plays: number;
   lastPlayed: number;
   weakest?: number;
+  /** How well that phrase went, 0..1. */
+  weakestAcc?: number;
 }
 
 const songKey = (id: string, hands: string) => `cadenza.song.${id}.${hands}`;

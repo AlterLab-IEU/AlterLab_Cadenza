@@ -14,6 +14,8 @@ const data: ScoreData = {
   meter: {"num": 3, "den": 4},
   keyName: "A major",
   source: {"name": "Mutopia Project: Chop-28-7", "typesetter": "Magnus Lewis-Smith", "edition": "Edition Peters", "licence": "Public domain", "checked": "All 16 bars against the Catelin first edition (Chopin Institute): left hand identical, right hand identical apart from ties and the grace note; the Breitkopf first edition differs in three notes.", "fixes": []},
+  slurs: [["R", 2.0, 6.0], ["R", 8.0, 12.0], ["R", 14.0, 18.0], ["R", 20.0, 24.0], ["R", 26.0, 30.0], ["R", 32.0, 36.0], ["R", 38.0, 42.0], ["R", 44.0, 46.0], ["R", 46.0, 48.0]],
+  pedal: [[3.0, 8.0], [9.0, 14.0], [15.0, 20.0], [21.0, 26.0], [27.0, 32.0], [33.0, 35.0], [36.0, 38.0], [39.0, 41.0], [42.0, 44.0], [45.0, 50.0]],
   phrases: [
     ["Dominant", "g0", 0.0, 8.0],
     ["Tonic", "g1", 8.0, 14.0],

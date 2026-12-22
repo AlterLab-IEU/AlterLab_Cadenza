@@ -6,6 +6,8 @@ import type { GameCtx, ModeController } from '../game/context';
 import type { NoteEvent } from '../input/hub';
 import { createStore } from '../core/store';
 import { settings } from '../core/settings';
+import { t as tr } from '../core/i18n';
+import { TUNING } from '../game/tuning';
 import { linRgb } from '../core/math';
 import { PALETTE } from '../core/palette';
 import { Ribbon } from '../game/ribbon';
@@ -17,7 +19,7 @@ import { builtinSongs } from '../music/library';
 import { handOk } from '../music/song';
 import { markLesson } from '../lessons/progress';
 
-export type BeatMark = 'hit' | 'early' | 'late' | 'miss' | null;
+export type BeatMark = 'hit' | 'early' | 'late' | 'short' | 'miss' | null;
 
 export interface LessonHud {
   active: boolean;
@@ -45,6 +47,7 @@ export const lessonHud = createStore<LessonHud>({
 
 const C_MAJOR = makeKey(0, 'major');
 const nameOf = (m: number) => spell(m, C_MAJOR).name;
+const letter = (m: number) => nameOf(m).replace(/-?\d+$/, '');
 const levelName = (vel: number) => DYNAMICS.find((d) => vel >= d.lo && vel <= d.hi)?.mark ?? '';
 
 function chordStatus(t: Extract<Task, { kind: 'chord' }>, held: number[]) {
@@ -72,6 +75,8 @@ export class LessonController implements ModeController {
   private expected: number[] = [];
   private judged: BeatMark[] = [];
   private extras = 0;
+  /** Keys being held for a long note of the rhythm: key to the index of its note. */
+  private holdingBeat = new Map<number, number>();
   private rhythmEnd = 0;
   private countIn = 4;
   private previewClicks = false;
@@ -111,6 +116,7 @@ export class LessonController implements ModeController {
     this.count = 0;
     this.expected = [];
     this.judged = [];
+    this.holdingBeat.clear();
     const t = this.task;
     // The count-in is one bar of the exercise's meter.
     this.countIn = t?.kind === 'rhythm' ? t.meter ?? 4 : 4;
@@ -195,7 +201,7 @@ export class LessonController implements ModeController {
     this.judged = this.expected.map(() => null);
     this.extras = 0;
     this.rhythmEnd = this.t0 + totalBeats * this.beatSec + 0.35;
-    lessonHud.set({ rhythm: { marks: [...this.judged], beat: -1, running: true, countIn: this.countIn }, message: 'Listen to the count-in…', tone: 'neutral', done: false, progress: 0 });
+    lessonHud.set({ rhythm: { marks: [...this.judged], beat: -1, running: true, countIn: this.countIn }, message: tr('Listen to the count-in…'), tone: 'neutral', done: false, progress: 0 });
   }
 
   private complete(message: string): void {
@@ -218,14 +224,14 @@ export class LessonController implements ModeController {
       case 'pcs': {
         if (t.pcs.includes(pc(e.midi))) {
           if (this.foundKeys.has(e.midi)) {
-            lessonHud.set({ message: `Already found that one. ${t.count - this.foundKeys.size} more: a different key.`, tone: 'neutral' });
+            lessonHud.set({ message: tr('Already found that one. {n} more: a different key.', { n: t.count - this.foundKeys.size }), tone: 'neutral' });
             return;
           }
           this.foundKeys.add(e.midi);
           const n = this.foundKeys.size;
-          lessonHud.set({ found: [...this.foundKeys], progress: n, message: `${n} of ${t.count}`, tone: 'good' });
-          if (n >= t.count) this.complete('Found them all.');
-        } else this.wrong(e.midi, `That was ${nameOf(e.midi)}. ${this.wrongHere >= 1 && this.step.hint ? this.step.hint : 'Try another.'}`);
+          lessonHud.set({ found: [...this.foundKeys], progress: n, message: tr('{a} of {b}', { a: n, b: t.count }), tone: 'good' });
+          if (n >= t.count) this.complete(tr('Found them all.'));
+        } else this.wrong(e.midi, `${tr('That was {note}.', { note: nameOf(e.midi) })} ${this.wrongHere >= 1 && this.step.hint ? tr(this.step.hint) : tr('Try another.')}`);
         return;
       }
       case 'sequence': {
@@ -235,11 +241,11 @@ export class LessonController implements ModeController {
         if (ok) {
           this.seqIdx++;
           this.wrongHere = 0;
-          lessonHud.set({ found: t.notes.slice(0, this.seqIdx), progress: this.seqIdx, message: this.seqIdx < t.notes.length ? `${this.seqIdx} of ${t.notes.length}: next ${nameOf(t.notes[this.seqIdx]).replace(/-?\d+$/, '')}${t.fingers ? ` with finger ${t.fingers[this.seqIdx]}` : ''}` : '', tone: 'good' });
-          if (this.seqIdx >= t.notes.length) this.complete(t.notes.length > 1 ? 'All in order. Well played.' : 'That is the one.');
+          lessonHud.set({ found: t.notes.slice(0, this.seqIdx), progress: this.seqIdx, message: this.seqIdx < t.notes.length ? `${tr('{a} of {b}', { a: this.seqIdx, b: t.notes.length })}: ${tr(t.fingers ? 'next {note} with finger {f}' : 'next {note}', { note: letter(t.notes[this.seqIdx]), f: t.fingers?.[this.seqIdx] ?? '' })}` : '', tone: 'good' });
+          if (this.seqIdx >= t.notes.length) this.complete(tr(t.notes.length > 1 ? 'All in order. Well played.' : 'That is the one.'));
         } else {
-          const close = exact && pc(e.midi) === pc(want) ? ` Right letter, wrong octave: ${e.midi < want ? 'higher' : 'lower'}.` : '';
-          this.wrong(e.midi, `That was ${nameOf(e.midi)}; looking for ${exact ? nameOf(want) : nameOf(want).replace(/-?\d+$/, '')}.${close}`);
+          const close = exact && pc(e.midi) === pc(want) ? ` ${tr(e.midi < want ? 'Right letter, wrong octave: higher.' : 'Right letter, wrong octave: lower.')}` : '';
+          this.wrong(e.midi, `${tr('That was {note}; looking for {want}.', { note: nameOf(e.midi), want: exact ? nameOf(want) : letter(want) })}${close}`);
         }
         return;
       }
@@ -247,17 +253,17 @@ export class LessonController implements ModeController {
         if (this.ascLast < 0 || e.midi > this.ascLast) this.count++;
         else {
           this.count = 1;
-          this.wrong(e.midi, 'That one went down. Start again from here and keep going right.');
+          this.wrong(e.midi, tr('That one went down. Start again from here and keep going right.'));
         }
         this.ascLast = e.midi;
-        lessonHud.set({ progress: this.count, message: `${this.count} of ${t.count}`, tone: this.count > 1 ? 'good' : lessonHud.get().tone });
-        if (this.count >= t.count) this.complete('Higher and higher: that is pitch.');
+        lessonHud.set({ progress: this.count, message: tr('{a} of {b}', { a: this.count, b: t.count }), tone: this.count > 1 ? 'good' : lessonHud.get().tone });
+        if (this.count >= t.count) this.complete(tr('Higher and higher: that is pitch.'));
         return;
       }
       case 'chord': {
         // Complete the moment the last chord tone lands; hints wait a beat in update() so a chord being placed
         // note by note is not scolded halfway.
-        if (chordStatus(t, [...this.ctx.input.held.keys()]).correct) this.complete(`${t.name}.`);
+        if (chordStatus(t, [...this.ctx.input.held.keys()]).correct) this.complete(`${tr(t.name)}.`);
         else this.chordCheckAt = performance.now() + 180;
         return;
       }
@@ -267,15 +273,15 @@ export class LessonController implements ModeController {
         if (e.midi === want) {
           const n = idx + 1;
           this.wrongHere = 0;
-          lessonHud.set({ readIdx: n, progress: n, found: t.notes.slice(0, n), message: `${nameOf(want)}. ${n} of ${t.notes.length}`, tone: 'good' });
-          if (n >= t.notes.length) this.complete('You are reading music.');
+          lessonHud.set({ readIdx: n, progress: n, found: t.notes.slice(0, n), message: `${nameOf(want)}. ${tr('{a} of {b}', { a: n, b: t.notes.length })}`, tone: 'good' });
+          if (n >= t.notes.length) this.complete(tr('You are reading music.'));
         } else {
           const sameLetter = pc(e.midi) === pc(want);
           const msg = sameLetter
-            ? `Right letter, wrong octave: try ${e.midi < want ? 'higher' : 'lower'}.`
+            ? tr(e.midi < want ? 'Right letter, wrong octave: higher.' : 'Right letter, wrong octave: lower.')
             : this.wrongHere >= 1
-              ? `It is ${nameOf(want)}: marked on the keyboard below.`
-              : `Not quite. ${this.step.hint ?? 'Count up from a line you know.'}`;
+              ? tr('It is {note}: marked on the keyboard below.', { note: nameOf(want) })
+              : `${tr('Not quite.')} ${tr(this.step.hint ?? 'Count up from a line you know.')}`;
           this.wrong(e.midi, msg);
         }
         return;
@@ -285,10 +291,10 @@ export class LessonController implements ModeController {
         const lvl = levelName(vel);
         if (vel >= t.lo && vel <= t.hi) {
           this.count++;
-          lessonHud.set({ lastVel: vel, progress: this.count, message: `${lvl}. ${this.count} of ${t.count}`, tone: 'good' });
-          if (this.count >= t.count) this.complete(`That is ${t.level}.`);
+          lessonHud.set({ lastVel: vel, progress: this.count, message: `${lvl}. ${tr('{a} of {b}', { a: this.count, b: t.count })}`, tone: 'good' });
+          if (this.count >= t.count) this.complete(tr('That is {level}.', { level: t.level }));
         } else {
-          lessonHud.set({ lastVel: vel, message: `That was ${lvl}: ${vel < t.lo ? 'a little louder' : 'softer'}.`, tone: 'bad', wrong: { midi: e.midi, id: ++this.wrongId } });
+          lessonHud.set({ lastVel: vel, message: tr(vel < t.lo ? 'That was {level}: a little louder.' : 'That was {level}: softer.', { level: lvl }), tone: 'bad', wrong: { midi: e.midi, id: ++this.wrongId } });
         }
         return;
       }
@@ -306,6 +312,7 @@ export class LessonController implements ModeController {
         });
         if (best >= 0 && Math.abs(bestOff) <= this.beatSec * 0.35) {
           this.judged[best] = Math.abs(bestOff) <= 0.1 ? 'hit' : bestOff < 0 ? 'early' : 'late';
+          if (t.holds?.[best % t.pattern.length]) this.holdingBeat.set(e.midi, best);
           const hits = this.judged.filter((j) => j === 'hit').length;
           lessonHud.set({ rhythm: { ...(lessonHud.get().rhythm as NonNullable<LessonHud['rhythm']>), marks: [...this.judged] }, progress: hits });
         } else this.extras++;
@@ -320,6 +327,16 @@ export class LessonController implements ModeController {
 
   noteOff(e: NoteEvent): void {
     this.ribbon.release(e.midi, e.perf);
+    const k = this.holdingBeat.get(e.midi);
+    const t = this.task;
+    if (k === undefined || t?.kind !== 'rhythm') return;
+    this.holdingBeat.delete(e.midi);
+    const heard = this.ctx.eng.heardAt(e.perf) - settings.get().calibrationMs / 1000;
+    const len = (t.holds?.[k % t.pattern.length] ?? 0) * this.beatSec;
+    if (heard < this.expected[k] + len * TUNING.hold.share && lessonHud.get().rhythm?.running) {
+      this.judged[k] = 'short';
+      lessonHud.set({ rhythm: { ...(lessonHud.get().rhythm as NonNullable<LessonHud['rhythm']>), marks: [...this.judged] }, progress: this.judged.filter((j) => j === 'hit').length });
+    }
   }
 
   pedal(down: boolean): void {
@@ -369,17 +386,17 @@ export class LessonController implements ModeController {
       this.chordCheckAt = 0;
       const held = [...this.ctx.input.held.keys()];
       const { correct, missing, extra } = chordStatus(t, held);
-      if (correct) this.complete(`${t.name}.`);
-      else if (!missing.length && !extra.length && t.bass !== undefined) lessonHud.set({ message: `Right notes. Put ${nameOf(60 + t.bass).replace(/-?\d+$/, '')} at the bottom.`, tone: 'bad' });
-      else if (extra.length) lessonHud.set({ message: `Not part of ${t.name}: ${extra.map((p) => nameOf(60 + p).replace(/-?\d+$/, '')).join(', ')}.`, tone: 'bad' });
-      else if (held.length >= 2) lessonHud.set({ message: `Nearly: add ${missing.map((p) => nameOf(60 + p).replace(/-?\d+$/, '')).join(', ')}.`, tone: 'neutral' });
+      if (correct) this.complete(`${tr(t.name)}.`);
+      else if (!missing.length && !extra.length && t.bass !== undefined) lessonHud.set({ message: tr('Right notes. Put {note} at the bottom.', { note: letter(60 + t.bass) }), tone: 'bad' });
+      else if (extra.length) lessonHud.set({ message: tr('Not part of {chord}: {notes}.', { chord: tr(t.name), notes: extra.map((p) => letter(60 + p)).join(', ') }), tone: 'bad' });
+      else if (held.length >= 2) lessonHud.set({ message: tr('Nearly: add {notes}.', { notes: missing.map((p) => letter(60 + p)).join(', ') }), tone: 'neutral' });
     }
     // rhythm: count-in display and the verdict
     if (t?.kind === 'rhythm' && hud.rhythm?.running) {
       const heard = this.ctx.eng.heardAt(now);
       const k = Math.floor((heard - this.t0) / this.beatSec + 1e-3);
       if (k !== hud.rhythm.beat) {
-        lessonHud.set({ rhythm: { ...hud.rhythm, beat: k }, message: k < 0 ? 'Listen…' : k < this.countIn ? `Count-in: ${k + 1}` : t.say });
+        lessonHud.set({ rhythm: { ...hud.rhythm, beat: k }, message: k < 0 ? tr('Listen…') : k < this.countIn ? tr('Count-in: {n}', { n: k + 1 }) : tr(t.say) });
         if (k >= 0) stage.beat(k % this.countIn === 0 ? 1 : 0.5);
       }
       // missed beats are marked once they are well past
@@ -396,12 +413,13 @@ export class LessonController implements ModeController {
         const good = this.judged.filter((j) => j === 'hit' || j === 'early' || j === 'late').length;
         const onBeat = this.judged.filter((j) => j === 'hit').length;
         lessonHud.set({ rhythm: { ...(lessonHud.get().rhythm as NonNullable<LessonHud['rhythm']>), running: false } });
-        if (good >= Math.ceil(n * 0.8) && this.extras <= 2) this.complete(`${onBeat} of ${n} right on the beat${good > onBeat ? `, ${good - onBeat} close` : ''}.`);
+        if (good >= Math.ceil(n * 0.8) && this.extras <= 2 && !this.judged.includes('short')) this.complete(good > onBeat ? tr('{a} of {b} right on the beat, {c} close.', { a: onBeat, b: n, c: good - onBeat }) : tr('{a} of {b} right on the beat.', { a: onBeat, b: n }));
         else {
           const early = this.judged.filter((j) => j === 'early').length;
           const late = this.judged.filter((j) => j === 'late').length;
-          const tip = this.extras > 2 ? 'Play only on the notes of the rhythm.' : early > late ? 'You were ahead of the click: wait for it.' : late > early ? 'You were behind the click: count out loud.' : 'Count out loud with the clicks.';
-          lessonHud.set({ message: `${good} of ${n}. ${tip} Try again.`, tone: 'bad' });
+          const short = this.judged.filter((j) => j === 'short').length;
+          const tip = short ? 'Hold the long note down until its last beat.' : this.extras > 2 ? 'Play only on the notes of the rhythm.' : early > late ? 'You were ahead of the click: wait for it.' : late > early ? 'You were behind the click: count out loud.' : 'Count out loud with the clicks.';
+          lessonHud.set({ message: `${tr('{a} of {b}', { a: good, b: n })}. ${tr(tip)} ${tr('Try again.')}`, tone: 'bad' });
         }
       }
     }

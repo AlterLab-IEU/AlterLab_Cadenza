@@ -14,6 +14,9 @@ const data: ScoreData = {
   meter: {"num": 4, "den": 4},
   keyName: "E minor",
   source: {"name": "Mutopia Project: Chop-28-4", "typesetter": "Magnus Lewis-Smith", "edition": "Peters, 1879", "licence": "Public domain", "checked": "All 25 bars against the Breitkopf and Catelin first editions (Chopin Institute) and Craig Sapp's encoding: one pitch differs (bar 16, corrected); grace notes and staff placement of the last chords otherwise.", "fixes": ["Bar 16, beat 3: the climax note is G (Breitkopf and Catelin first editions, Sapp encoding); the Peters-based file has G double sharp.", "Bars 24 and 25: the inner chords are written cross-staff for the right hand."]},
+  tuplets: true,
+  slurs: [["R", 3.0, 32.0], ["R", 35.0, 40.0], ["R", 43.0, 44.0], ["R", 47.0, 52.0], ["R", 52.0, 76.0], ["R", 79.0, 92.0], ["R", 96.0, 100.0], ["L", 4.0, 48.0], ["L", 52.0, 68.0], ["L", 68.5, 92.0], ["L", 96.0, 100.0]],
+  pedal: [[4.0, 7.0], [8.0, 9.5], [10.0, 11.5], [12.0, 13.5], [16.0, 17.5], [20.0, 21.5], [24.0, 25.5], [26.0, 27.5], [28.0, 31.0], [32.0, 33.5], [42.0, 43.5], [44.0, 45.5], [46.0, 47.5], [52.0, 55.0], [56.0, 57.5], [58.0, 59.5], [62.0, 63.5], [68.0, 69.5], [73.0, 73.5], [76.0, 77.5], [80.0, 81.5], [82.0, 83.5], [84.0, 87.0], [90.0, 91.5]],
   phrases: [
     ["Opening", "g0", 0.0, 12.0],
     ["Opening, falling", "g1", 12.0, 20.0],

@@ -9,8 +9,12 @@ The game design follows what makes Rocksmith work as a teacher, translated to pi
 with hysteresis, a riff repeater with speed and accelerator, a band whose intensity follows your playing, and
 skill-specific mini-games.
 
-The look is an Urtext edition: paper, ink, a red pencil for what needs attention and a blue one for the left hand. EB
-Garamond for words, Inter for labels, Bravura for the music. No glow.
+The look is an Urtext edition: paper and ink. The right hand is solid ink, the left an outline in bottle green. Red
+pencil marks mistakes and nothing else; blue marks what went well and what to play next. EB Garamond for words, Inter
+for labels, Bravura for the music. No glow.
+
+The interface, the lessons and the notes on every piece are in English and Turkish. The first start follows the
+browser's language; **Settings → Language** changes it.
 
 ## Run
 
@@ -29,28 +33,38 @@ busy, close any other app using the keyboard and try again.
 
 ## What is in it
 
-- **Lessons.** The 35 lessons take you from finding middle C to reading music, playing with both hands and
-  improvising. Practise rests and offbeats against a click, read intervals in both clefs, compare natural and
-  harmonic A minor, and change the bass note to hear a chord inversion. Choose **Pieces** for 18 guided studies,
-  including Hanon No. 1, Amber Hour, Salt Air and Opening Night, or use **With a lesson** in the song library.
-  Try **Frère Jacques** to learn a round. Use **Hear it** to listen, follow the blue key and finger numbers,
-  then practise the left-hand echo twice before playing both parts. The score shows the part to play in darker ink.
-- **Repertoire.** The library has 30 pieces, each with levels that add notes as you get them right, one hand or both.
-  - *Songs* include Ode to Joy, Twinkle, Twinkle, Little Star, Frère Jacques, Amazing Grace and When the Saints Go
-    Marching In, plus four originals called Amber Hour, Opening Night, Paper Boats and Night Train. Try Paper Boats
-    for a solo waltz or Night Train for a syncopated riff with a funk band.
-  - *Classical:* Schumann's Melody and The Happy Farmer, Minuet in G (BWV Anh. 114), the Für Elise theme, Chopin's
-    Preludes in A major and E minor and the opening of the Nocturne in E-flat, Bach's Prelude in C (opening) and
-    Invention No. 1, Satie's Gymnopédie No. 1, Burgmüller's Arabesque, Clementi's Sonatina in C (first movement), the
-    exposition of Mozart's Sonata K. 545, and Rachmaninoff's Prelude in C-sharp minor, complete.
-  - *Jazz and ragtime:* Brass Tacks, Verdigris, Salt Air and Lanterns (originals), The Entertainer and Maple Leaf Rag.
+- **Today's practice.** Home opens on a short list for the day, about a quarter of an hour: a warm-up, the next lesson,
+  the phrase that went worst in the piece you are learning (looped at 75%), and a piece due to be played again before it
+  fades. It ticks itself off as you play. On the first day it is the first lesson and nothing else. Beside it is one
+  piece at your level that you have not tried.
+- **Lessons.** 38 lessons in five parts: first tunes, time and reading, keys and chords, pieces, improvising. The first
+  lesson ends with a tune on three black keys and the fourth is a whole piece; reading, rhythm and theory come in
+  between tunes from then on, each used in a piece soon after it is taught. Choose **Pieces** for guided studies, or use
+  **With a lesson** in the song library. Use **Hear it** to listen, follow the blue key and finger numbers, then play it
+  back. The score shows the part to play in darker ink.
+- **Repertoire.** 81 pieces, close to two hours of music, each with levels that add notes as you get them right, one
+  hand or both. They run from three-note tunes to complete concert pieces, and the library can be filtered by level.
+  - *Songs* (27): Hot Cross Buns, Ode to Joy, Happy Birthday, Üsküdar'a Gider İken, Silent Night, Greensleeves,
+    Korobeiniki, Carol of the Bells, In the Hall of the Mountain King and others, plus the originals Paper Boats,
+    Night Train, Amber Hour and Opening Night.
+  - *Classical* (45): Bach (Prelude in C complete, three Inventions, Musette), Mozart (Rondo alla Turca, K. 545),
+    Beethoven (Für Elise complete, the first movement of the Moonlight, the slow movement of the Pathétique), Schubert,
+    Chopin (five Preludes, the opening of a Nocturne), Schumann (Träumerei among six), Brahms, Liszt, Burgmüller,
+    Clementi, Tchaikovsky, Satie, Debussy's Clair de lune, and Rachmaninoff's Prelude in C-sharp minor.
+  - *Jazz and ragtime* (8): Brass Tacks, Verdigris, Salt Air and Lanterns (originals), and four Joplin rags.
   - *Exercises:* Hanon No. 1, and scales in Scale Runner.
 
-  Import any `.mid`: two tracks become two hands, otherwise the split is at C4, and the import says which tracks it
-  left out. The library keeps the original pitches. Each time you start a song, the playing part is fitted to
-  your current keyboard. An import used on 61 keys can recover the full A0 to C8 range on an 88-key piano.
+  Import any `.mid`: a list of its tracks lets you say which hand plays which, several to a hand if you like, and what
+  to leave out; one track is split at a key you choose. **Change the hands** on the piece's page asks again. The
+  library keeps the original pitches. Each time you start a song, the playing part is fitted to your current keyboard.
+  An import used on 61 keys can recover the full A0 to C8 range on an 88-key piano.
+- **The staff.** The strip above the highway is engraved from the notes: beams, rests, ties, triplets, second voices,
+  slurs, dynamics, fingering above the right hand and below the left, and a pedal line. It can be turned off in Settings.
+- **Hear yourself.** After a run or a jam, **Play my take** plays back exactly what you played, with the band, on the
+  highway; **Play it as written** follows it for comparison. The last twenty takes stay with their pieces, and any of
+  them can be saved as a MIDI file. Takes are not part of the backup.
 - **Session.** Pick a key, a scale, a groove and your own sound (grand piano, electric piano, organ, clavinet,
-  vibraphone, synth lead or strings). Every key of the scale is marked in red pencil with its note name or scale
+  vibraphone, synth lead or strings). Every key of the scale is marked in ink with its note name or scale
   degree, the tonic filled, and the notes of the band's chord are underlined in blue, so you can see which keys belong
   to the jam. Play a chord or a bass note with the left hand and the band follows; play softly and it thins out, dig
   in and it builds. The band has three kits (studio, brushes, drum machine), three basses (electric, upright, synth)
@@ -69,7 +83,7 @@ busy, close any other app using the keyboard and try again.
   with the click from 60% of its tempo, and clean passes raise it. Clean means the notes and the landing: where
   the hands play together they must arrive within 70 ms of each other (measured between the two key presses, so
   audio delay does not enter into it). A hand that keeps slipping in the combination is sent off alone for a pass
-  while the piano plays the other. Two clean passes at the goal tempo clear a rung. `-` and `=` set the tempo by
+  while the piano plays the other. Two clean passes at the goal tempo clear a rung. The up and down arrows set the tempo by
   hand; the coach carries on from there.
 - **Calibrate.** Play along with a click; the measured offset is applied to judging. It can also be set by hand in
   Settings. Do it once on a new setup: the home page reminds you until you have.
@@ -84,14 +98,16 @@ busy, close any other app using the keyboard and try again.
   60 % is worth 60 %.
 - Restarting a phrase takes back what that attempt earned.
 - Riff Repeater loops judge only the notes inside the loop.
-- The song pauses by itself when the window is hidden, when frames stop arriving, or when the MIDI keyboard is
-  unplugged. The screen is kept awake while you play.
+- The song pauses by itself when the window is hidden, when frames stop arriving, when the MIDI keyboard is
+  unplugged, or when the graphics driver resets (a card says so, and the picture comes back by itself if it can). The screen is kept awake while you play.
 - A piece that does not fit your keyboard is folded into range note by note; the whole piece moves an octave only when
   much of it lies outside. Folded notes sound as written. Where folding would put two notes on one key at the same
   moment, they become one.
 
-Not judged yet: how long a note is held (releasing early costs nothing) and the pedal. Pedal marks are drawn in the
-margin of pieces that have them.
+- Long notes have to be held. A note of 0.7 s or more that is let go before 60% of its length counts for half, and the
+  score shows where. Note by note only points it out. **Settings → Judge note length** turns it off.
+- The pedal is reported, not scored: in a piece written with pedal the result says how many changes were clean and how
+  many smeared into the next harmony.
 
 ## Controls
 
@@ -101,7 +117,7 @@ margin of pieces that have them.
 | Esc | Pause a game, otherwise back |
 | R | Restart the phrase |
 | Q | Riff Repeater |
-| - / = | Speed down / up; in a session, tempo down / up from the next bar |
+| ↓ / ↑, or - / + | Speed down / up; in a session, tempo down / up from the next bar. The sign printed on the key counts, whatever the layout. |
 | N | Session: note names, degrees or colour only on the keys |
 | 1 to 7 | Session: your sound (grand, electric piano, organ, clavinet, vibraphone, synth lead, strings) |
 | A row, with W E T Y U O P for the black keys | Piano from C4 when no MIDI keyboard is connected |
@@ -149,6 +165,10 @@ pnpm build
 The game-loop tests (`tests/learn.test.ts`, `tests/fit.test.ts`, `tests/flow.test.ts`, `tests/tandem.test.ts`) run the
 real mode controllers with no screen and no sound; the rig is `tests/helpers/harness.ts`.
 
+English is written in the code and is the key: `t('Play again')` looks it up in `src/i18n/tr.ts`. `tests/i18n.test.ts`
+collects every sentence the interface can show, from the source, the lessons and the pieces, and fails when one has no
+Turkish, when an entry is no longer used, or when a `{placeholder}` was lost.
+
 ## Public build
 
 Run `pnpm run setup` to prepare recordings and `pnpm build:release` to test, typecheck and build the static
@@ -175,8 +195,9 @@ painted the emblems of the earlier concert-grand look; its raw renders stay in `
 - Fonts: EB Garamond and Inter (SIL Open Font License), Bravura (SIL Open Font License, the SMuFL music font), via
   Fontsource.
 - The classical and ragtime compositions are public domain. Amber Hour, Opening Night, Paper Boats, Night Train,
-  Brass Tacks, Verdigris, Salt Air and Lanterns are original to Cadenza. The songbook includes Cadenza arrangements
-  of Frère Jacques, Amazing Grace and When the Saints Go Marching In.
+  Brass Tacks, Verdigris, Salt Air and Lanterns are original to Cadenza. The other songs are traditional or public-domain
+  tunes in Cadenza's own arrangements (`src/music/songbook.ts`, `src/music/tunes.ts`); the melody of Üsküdar'a Gider İken
+  was checked against the SymbTr transcription.
 - Score data. The classical and ragtime pieces in `src/music/data/` are generated by `scripts/import-score.py` from
   [Mutopia Project](https://www.mutopiaproject.org/) LilyPond files kept in `scripts/scores/` (updated with convert-ly). Grace notes and ornaments are
   left out; octave doublings below C2 keep only the upper note. Each piece's credit, what it was checked against and
@@ -198,11 +219,45 @@ painted the emblems of the earlier concert-grand look; its raw renders stay in `
   | Sonata K. 545, exposition | K545-1, Alejandro Sierra | Breitkopf & Härtel | CC BY-SA 3.0 |
   | Arabesque, Op. 100 No. 2 | 25EF-02, Bas Wassink | Collection Litolff | Public domain |
   | Prelude Op. 3 No. 2 (and the launch film's edit of it, hidden in the library) | rach-prelude-op3-no2, Petro Kostandy | Not stated | CC BY-SA 4.0 |
+  | Für Elise, complete | beethoven-fur-elise, Stelios Samelis | Breitkopf & Härtel, 1888 | CC0 1.0 |
+  | Prelude in C, complete | bach-prelude-c, Tobias Erbsland | Unnamed edition | CC0 1.0 |
+  | Minuet in G minor | bach-minuet-gm, Allen Garvin | Bach-Gesellschaft edition | CC0 1.0 |
+  | Musette in D | bach-musette, Allen Garvin | Bach-Gesellschaft edition | CC0 1.0 |
+  | Little Prelude in C | bach-prelude-939, Hajo Dezelski | Bach-Gesellschaft edition | CC BY-SA 4.0 |
+  | Invention No. 8 in F | bach-invention-8, Allen Garvin | Bach-Gesellschaft edition | CC0 1.0 |
+  | Invention No. 13 in A minor | bach-invention-13, Allen Garvin | Bach-Gesellschaft edition | CC0 1.0 |
+  | Minuet in F, K. 2 | mozart-minuet-k2, Nicolas Morant | Breitkopf & Härtel, 1877 to 1910 | CC0 1.0 |
+  | Rondo alla Turca | KV331_3_RondoAllaTurca, Rune Zedeler and Chris Sawer | Edition on IMSLP | CC0 1.0 |
+  | Moonlight Sonata, first movement | beethoven-moonlight-1, Stewart Holmes | Berners, 1908 | CC BY-SA 2.5 |
+  | Pathétique, slow movement | beethoven-pathetique-2, Chris Sawer | Berners, 1908, and Peters, 1910 | CC0 1.0 |
+  | Tempo di Menuetto | beethoven-op49-2-2, Stelios Samelis | Breitkopf & Härtel, 1862 to 1865 | CC0 1.0 |
+  | Candour | burgmuller-candeur, Bas Wassink | Collection Litolff | CC0 1.0 |
+  | Innocence | burgmuller-innocence, Bas Wassink | Collection Litolff | CC0 1.0 |
+  | Ballade | burgmuller-ballade, Bas Wassink | Collection Litolff | CC0 1.0 |
+  | Soldiers' March | schumann-soldiers-march, Philippe Hézaine | Peters | CC BY-SA 4.0 |
+  | The Wild Rider | schumann-wild-rider, Philippe Hézaine | Peters | CC BY-SA 4.0 |
+  | Of Foreign Lands and Peoples | schumann-foreign-lands, Ying-Chun Liu | Leichte Stücke, 1900 | CC0 1.0 |
+  | Träumerei | schumann-traumerei, Ying-Chun Liu | Leichte Stücke, 1900 | CC0 1.0 |
+  | Old French Song | tchaikovsky-old-french, David McNamara | Schirmer, 1904 | CC0 1.0 |
+  | March of the Wooden Soldiers | tchaikovsky-wooden-soldiers, An anonymous typesetter | Schirmer, 1904 | CC0 1.0 |
+  | Morning Prayer | tchaikovsky-morning-prayer, Rem Zolotykh | Schirmer, 1904 | CC0 1.0 |
+  | Gnossienne No. 1 | satie-gnossienne-1, Knute Snortum | Éditions Salabert, 1913 | CC BY-SA 4.0 |
+  | Gymnopédie No. 3 | satie-gymnopedie-3, Evin Robertson | Dover edition | CC0 1.0 |
+  | Prelude in B minor | chopin_prelude_op28_no6, Magnus Lewis-Smith | Edition Peters | CC0 1.0 |
+  | Raindrop Prelude | chopin_prelude_op28_no15, Magnus Lewis-Smith | Edition Peters | CC0 1.0 |
+  | Prelude in C minor | chopin-prelude-20, Magnus Lewis-Smith | Edition Peters | CC0 1.0 |
+  | Waltz in A-flat | brahms-waltz-15, Brian D. Rude | Joseffy edition | CC0 1.0 |
+  | Moment musical No. 3 | schubert-moment-3, Claude Chaudron | Sauer & Leidesdorf, 1827 | CC0 1.0 |
+  | Consolation No. 3 | liszt-consolation-3, Ryan Prince | Breitkopf & Härtel, 1850 | CC BY 4.0 |
+  | Clair de lune | debussy-clair-de-lune, Keith O'Hara | E. Fromont, 1905 | CC0 1.0 |
+  | The Easy Winners | joplin-easy-winners, Tom Harke | Original edition | CC0 1.0 |
+  | Pine Apple Rag | joplin-pineapple, Coyau | Seminary Music, 1908 | CC0 1.0 |
 
-  The note data derived from the share-alike files (the Invention, the Nocturne, the two Schumann pieces, the Mozart
-  and the Rachmaninoff) is shared under the same licence as its source. The Prelude in C and Für Elise data are
-  AlterLab's own, checked against the Mutopia editions.
+  The note data derived from the share-alike files (every row marked BY-SA) is shared under the same licence as its
+  source. The data of the Prelude in C (opening) and the Für Elise theme are AlterLab's own, checked against the Mutopia
+  editions; the complete versions come from the files above.
   The applicable licence texts are [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/),
-  [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) and
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+  [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/),
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the Liszt.
 - Rocksmith is a trademark of Ubisoft. Cadenza is not affiliated with it; it borrows ideas, not assets.

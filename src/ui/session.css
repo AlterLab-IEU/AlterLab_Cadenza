@@ -9,7 +9,7 @@
 .band-slot.on { background: var(--paper-bright); }
 .band-slot.off .slot-name { color: var(--ink-2); font-style: italic; }
 .band-slot .slot-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.band-slot .slot-head .label { font: 600 12px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--red-deep); }
+.band-slot .slot-head .label { font: 600 12px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); }
 .band-slot .slot-name { font: 500 19px/1.1 var(--serif); color: var(--ivory); min-height: 2.2em; }
 
 /* The slot's switch: an outlined circle, inked when the instrument is in the band. */
@@ -19,7 +19,7 @@
 .band-slot .slot-opts { display: grid; gap: 0; border-top: 1px solid var(--rule); }
 .band-slot .slot-opts button { appearance: none; border: 0; cursor: pointer; text-align: left; padding: 7px 4px 8px; font: 600 12.5px/1.1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); background: transparent; border-bottom: 1px solid var(--rule); }
 .band-slot .slot-opts button:hover { color: var(--ivory); background: var(--paper-2); }
-.band-slot .slot-opts button[aria-checked='true'] { color: var(--ivory); box-shadow: inset 3px 0 0 var(--red); padding-left: 10px; }
+.band-slot .slot-opts button[aria-checked='true'] { color: var(--ivory); box-shadow: inset 3px 0 0 var(--ivory); padding-left: 10px; }
 .band-slot.off .slot-opts button { color: var(--ink-2); }
 
 .session-hud .lineup { margin-top: 2px; font: italic 400 14px var(--serif); color: var(--ink-2); }
@@ -39,29 +39,37 @@
 .session-hud .trade .pips i.on { background: var(--ink); }
 .session-hud .trade.answer .pips i.on { background: var(--blue); }
 .session-hud .trade .read { display: flex; gap: 12px; align-items: baseline; justify-content: center; margin-top: 8px; font: 400 14px/1.45 var(--sans); color: var(--ink); text-align: left; }
-.session-hud .trade .read .score { font: 600 26px/1 var(--serif); color: var(--red-deep); font-feature-settings: 'tnum'; }
+.session-hud .trade .read .score { font: 600 26px/1 var(--serif); color: var(--ivory); font-feature-settings: 'tnum'; }
 .session-hud .trade .avg { margin-top: 6px; font: 500 12.5px var(--sans); color: var(--ink-2); letter-spacing: 0.04em; }
 /* while trading, the chord name steps back so the call and the answer read first */
 .session-hud.trading .center .chord { font-size: clamp(44px, 6vw, 72px); }
 
-/* Your sound: eight-to-a-page ruled cells, the chosen one ruled in red as the presets and grooves are. */
+/* Your sound: eight-to-a-page ruled cells, the chosen one ruled in ink as the presets and grooves are. */
 .voice-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--rule); }
 .voice-pick button { appearance: none; border: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; padding: 10px 12px 11px; background: transparent; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--rule); min-width: 0; }
 .voice-pick button:nth-child(4n) { border-right: 0; }
+/* seven sounds in rows of four: the last one takes the empty cell */
+.voice-pick button:last-child:nth-child(4n + 3) { grid-column: span 2; border-right: 0; }
 .voice-pick button:hover { background: var(--paper-2); }
-.voice-pick button b { display: block; font: 500 17px/1.1 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.voice-pick button b { display: block; font: 500 17px/1.1 var(--serif); }
 .voice-pick button span { display: block; margin-top: 3px; font: 400 11.5px/1.35 var(--sans); color: var(--ink-2); }
-.voice-pick button[aria-checked='true'] { background: var(--paper-bright); box-shadow: inset 3px 0 0 var(--red); }
-.voice-pick button[aria-checked='true'] b { text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 4px; }
+.voice-pick button[aria-checked='true'] { background: var(--paper-bright); box-shadow: inset 3px 0 0 var(--ivory); }
+.voice-pick button[aria-checked='true'] b { text-decoration: underline; text-decoration-color: var(--ivory); text-underline-offset: 4px; }
 
-/* The scale spelled under the title, as the keys mark it: names in ink with their degrees, the tonic in red,
-   the notes of the band's chord underlined in blue pencil. */
+/* The scale spelled under the title, as the keys mark it: names in ink with their degrees, the tonic
+   on a filled cell, the notes of the band's chord underlined in blue pencil. */
 .session-hud .scale-strip { display: flex; gap: 2px; margin: 9px 0 6px; }
 .session-hud .scale-strip span { display: grid; justify-items: center; min-width: 30px; padding: 0 3px 3px; border-bottom: 2px solid transparent; transition: border-color 0.2s var(--ease); }
 .session-hud .scale-strip b { font: italic 500 21px/1.05 var(--serif); color: var(--ivory); font-feature-settings: 'lnum'; }
 .session-hud .scale-strip i { font: 600 10.5px/1.2 var(--sans); font-style: normal; letter-spacing: 0.04em; color: var(--ink-2); margin-top: 2px; }
+.session-hud .scale-strip .tonic { background: var(--ivory); }
 .session-hud .scale-strip .tonic b,
-.session-hud .scale-strip .tonic i { color: var(--red); }
+.session-hud .scale-strip .tonic i { color: var(--paper-bright); }
 .session-hud .scale-strip .chord { border-bottom-color: var(--blue); }
 .session-hud .tl .tempo .pending { color: var(--blue); font-weight: 600; }
 .session-hud .bl-row .keys-hint kbd { margin: 0 1px; }
+
+@media (max-width: 600px) {
+  .voice-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .voice-pick button:last-child:nth-child(4n + 3) { grid-column: 1 / -1; }
+}

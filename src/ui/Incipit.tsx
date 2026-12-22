@@ -1,5 +1,6 @@
 // A preview of the opening or a lesson phrase, using the same grand staff as the play screen.
 
+import { t } from '../core/i18n';
 import { useEffect, useRef } from 'react';
 import { ScoreStrip } from './scoreStrip';
 import { handOk, type HandSel, type Song } from '../music/song';
@@ -37,5 +38,5 @@ export function Incipit({ song, height = 132, label, phrase, hands = 'both' }: I
       strip.detach(c);
     };
   }, [song, phrase, hands]);
-  return <canvas ref={ref} className="incipit" style={{ height }} role="img" aria-label={label ?? `The opening of ${song.title}, engraved`} />;
+  return <canvas ref={ref} className="incipit" style={{ height }} role="img" aria-label={label ?? t('The opening of {title}, engraved', { title: t(song.title) })} />;
 }

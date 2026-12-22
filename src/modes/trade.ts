@@ -2,6 +2,7 @@
 // answer in the next two bars, and the answer is read back to you: how much of it sat in the scale, whether it
 // landed on a note of the chord, and how close its rhythm came to the call's. Pure functions, tested.
 
+import { pct, t as tr, tn } from '../core/i18n';
 import type { ChordSym } from '../music/theory';
 import { pc } from '../music/theory';
 
@@ -96,7 +97,7 @@ const NAMES = ['root', 'minor second', 'ninth', 'third', 'third', 'fourth', 'fla
 /** Read an answer back. `answer` beats are measured from the start of the answer, like the call's from its start. */
 export function scoreAnswer(call: CallNote[], answer: { beat: number; midi: number }[], scale: number[], endChord: ChordSym): AnswerScore {
   const n = answer.length;
-  if (n === 0) return { notes: 0, inScale: 0, landed: false, rhythm: 0, score: 0, text: 'No answer that time. Play anything back, even one note.' };
+  if (n === 0) return { notes: 0, inScale: 0, landed: false, rhythm: 0, score: 0, text: tr('No answer that time. Play anything back, even one note.') };
   const pcs = new Set(scale.map((p) => ((p % 12) + 12) % 12));
   const inScale = answer.filter((a) => pcs.has(pc(a.midi))).length / n;
   const last = answer[answer.length - 1];
@@ -111,8 +112,8 @@ export function scoreAnswer(call: CallNote[], answer: { beat: number; midi: numb
   const score = Math.round(100 * (0.45 * inScale + 0.3 * (landed ? 1 : 0) + 0.25 * rhythm));
   const interval = ((pc(last.midi) - endChord.root) % 12 + 12) % 12;
   const parts: string[] = [];
-  parts.push(inScale === 1 ? 'all in the scale' : `${Math.round(inScale * 100)}% in the scale`);
-  parts.push(landed ? `ended on the ${NAMES[interval]} of ${endChord.name}` : `ended off the chord (try a note of ${endChord.name})`);
-  parts.push(rhythm >= 0.6 ? 'the rhythm echoed the call' : rhythm >= 0.3 ? 'some of the call\'s rhythm' : 'a rhythm of your own');
-  return { notes: n, inScale, landed, rhythm, score, text: `${n} note${n === 1 ? '' : 's'}: ${parts.join(', ')}.` };
+  parts.push(inScale === 1 ? tr('all in the scale') : tr('{pct} in the scale', { pct: pct(inScale) }));
+  parts.push(landed ? tr('ended on the {degree} of {chord}', { degree: tr(NAMES[interval]), chord: endChord.name }) : tr('ended off the chord (try a note of {chord})', { chord: endChord.name }));
+  parts.push(tr(rhythm >= 0.6 ? 'the rhythm echoed the call' : rhythm >= 0.3 ? 'some of the call’s rhythm' : 'a rhythm of your own'));
+  return { notes: n, inScale, landed, rhythm, score, text: `${tn(n, '{n} note', '{n} notes')}: ${parts.join(', ')}.` };
 }

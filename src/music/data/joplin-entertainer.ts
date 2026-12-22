@@ -14,6 +14,7 @@ const data: ScoreData = {
   meter: {"num": 2, "den": 4},
   keyName: "C major",
   source: {"name": "Mutopia Project: entertainer", "typesetter": "Chris Sawer", "edition": "Original edition, 1902", "licence": "Public domain", "checked": "Bars 1 to 20 and the second ending against Craig Sapp's encoding (craigsapp/joplin, CC BY-NC-SA 4.0, used for checking only): every pitch and onset identical; the encodings differ only in which hand takes the intro octaves.", "fixes": ["Bar 1: the lower octave is the left hand (Sapp encoding)."]},
+  slurs: [["R", 7.5, 7.75], ["R", 15.5, 15.75], ["R", 23.5, 23.75], ["R", 39.5, 39.75]],
   phrases: [
     ["Introduction", "g0", 0.0, 8.0],
     ["A strain, call", "g1", 8.0, 16.0],

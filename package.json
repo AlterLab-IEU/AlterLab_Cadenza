@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Cadenza: a piano learning game. Lessons, a 3D note highway with difficulty that grows phrase by phrase, a riff repeater, a session band that follows you, and five training games. AlterLab R&D.",
+  "description": "Cadenza: a piano learning game. Lessons, a 3D note highway with difficulty that grows phrase by phrase, a riff repeater, a session band that follows you, and six training games. In English and Turkish. AlterLab R&D.",
   "scripts": {
     "setup": "node scripts/setup-assets.mjs",
     "predev": "node scripts/setup-assets.mjs",

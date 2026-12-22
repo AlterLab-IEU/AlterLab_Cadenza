@@ -189,3 +189,55 @@ export const SONGBOOK_LESSONS: Lesson[] = [
     together: 'Follow the top notes when the theme returns in octaves. Keep the accompaniment quiet. Listen for a lighter, high passage before the last return, then let the final chord ring.',
   }),
 ];
+
+/** Two hands for the first time, on a tune already played on the black keys. */
+const twoHands: Lesson = {
+  id: 'two-hands', part: 'First tunes', title: 'Two hands',
+  blurb: 'Hot Cross Buns on white keys: right hand, left hand, then both at once.',
+  steps: [
+    run('The tune on white keys', 'You played this on three black keys. On white keys it is E, D, C: middle finger, index, thumb. Leave the hand where it is and let the fingers do the walking.',
+      'Right hand · E D C, twice', [64, 62, 60, 64, 62, 60], [3, 2, 1, 3, 2, 1]),
+    run('The same for the left', 'The left hand mirrors the right. Little finger on C3, one octave below middle C. The tune starts on E with the middle finger again.',
+      'Left hand · E D C, twice', [52, 50, 48, 52, 50, 48], [3, 4, 5, 3, 4, 5]),
+    {
+      title: 'Two keys at one moment', body: ['Left hand on C3, right hand on E4. Think of it as one movement, not two: both hands drop together.'],
+      figure: { kind: 'keys', from: 45, to: 69, labels: 'c', marks: { 48: 'target', 64: 'target' }, fingers: { 48: 5, 64: 3 } },
+      task: { kind: 'chord', pcs: [0, 4], name: 'C and E', say: 'Left C3 and right E4 together' },
+    },
+    {
+      title: 'Hot Cross Buns', body: ['First your right hand has the tune over long bass notes. Then the left hand takes it. At the end both play it together. Every note waits for you.'],
+      listen: { songId: 'hot-cross-buns', phrases: [0, 2] },
+      task: { kind: 'song', songId: 'hot-cross-buns', hands: 'both', speed: 0.75, say: 'Play the whole piece, both hands, note by note' },
+    },
+  ],
+};
+
+export const TUNE_LESSONS: Lesson[] = [
+  twoHands,
+  study({
+    songId: 'mary-lamb', title: 'Mary Had a Little Lamb',
+    blurb: 'Read your first tune from the staff, with two chords in the left hand.',
+    listen: 'Press Hear it and follow the notes with your eyes. The tune moves by step, line to space and back, until one skip of a third in the fourth bar.',
+    exercises: [
+      run('Find the steps and the skip', 'Start on E, the bottom line of the treble staff. Every move is to a neighbour except the last: from E your little finger skips over F to G.',
+        'Right hand · E D C D E E E', [64, 62, 60, 62, 64, 64, 64], [3, 2, 1, 2, 3, 3, 3]),
+      run('Two chords', 'The left hand has two shapes. C and G together with fingers 5 and 1. For the other, the thumb stays on G and the little finger stretches one key down to B.',
+        'Left hand · C G, C G, B G', [48, 55, 48, 55, 47, 55], [5, 1, 5, 1, 5, 1]),
+    ],
+    hand: 'R', phrase: 0, solo: 'Look at the staff at the top while you play this phrase. Say the letters as you go.',
+    together: 'Hold each left-hand chord for the whole bar the first time through. The second time it is broken into single notes: root, top, root, top.',
+  }),
+  study({
+    songId: 'uskudar', title: 'Üsküdar’a Gider İken',
+    blurb: 'A minor in the wild: an Istanbul song whose colour is one raised note.',
+    listen: 'Press Hear it. The song starts on its home note, A, and leaps a fifth up to E. Listen for the turn around F and G that keeps coming back to E.',
+    exercises: [
+      run('The leap and the turn', 'Thumb on A, little finger on E. Then shift the hand up a little: E with 3, F with 4, G with 5, and back to E.',
+        'Right hand · A E E E F E F G E E', [69, 76, 76, 76, 77, 76, 77, 79, 76, 76], [1, 5, 5, 5, 4, 3, 4, 5, 3, 3]),
+      run('The raised seventh', 'This is the G♯ of the harmonic minor scale. The line falls to A, dips to G♯ and rises again. Without the sharp it would sound like another song.',
+        'Right hand · B A G♯ A B', [71, 69, 68, 69, 71], [3, 2, 1, 2, 3]),
+    ],
+    hand: 'R', phrase: 2, solo: 'This is the third line, where the clerk’s coat is mentioned. Hold the long B at the end for its two beats.',
+    together: 'The left hand plays bass, chord, bass, chord. Keep the chords short and light, and let the melody lean on the first note of each bar.',
+  }),
+];

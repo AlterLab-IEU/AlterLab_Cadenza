@@ -14,6 +14,7 @@ const data: ScoreData = {
   meter: {"num": 2, "den": 4},
   keyName: "A minor",
   source: {"name": "Mutopia Project: 25EF-02", "typesetter": "Bas Wassink", "edition": "Collection Litolff", "licence": "Public domain", "checked": "Not cross-checked against a second encoding.", "fixes": []},
+  slurs: [["R", 4.0, 5.0], ["R", 6.0, 7.0], ["R", 8.0, 9.0], ["R", 10.0, 11.0], ["R", 13.0, 14.0], ["R", 16.5, 18.0], ["R", 22.0, 24.0], ["R", 25.5, 28.0], ["R", 29.5, 33.5], ["R", 33.5, 38.0], ["R", 38.0, 39.0], ["R", 40.0, 41.0], ["R", 42.0, 43.0], ["R", 44.0, 45.0], ["R", 51.0, 52.0], ["R", 54.0, 55.0], ["R", 56.0, 57.0], ["R", 58.0, 59.0], ["R", 60.0, 61.0], ["R", 62.0, 63.0], ["L", 22.0, 23.0], ["L", 24.0, 25.0], ["L", 26.0, 27.0], ["L", 28.0, 29.0], ["L", 30.0, 31.0], ["L", 32.0, 33.0], ["L", 33.5, 38.0], ["L", 62.0, 63.0]],
   phrases: [
     ["Introduction", "g0", 0.0, 4.0],
     ["Theme", "g1", 4.0, 12.0],

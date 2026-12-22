@@ -1,3 +1,4 @@
+import { pct, t } from '../core/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useStore } from '../core/store';
 import { game } from '../game/instance';
@@ -5,11 +6,11 @@ import { RANGE_PRESETS, settings } from '../core/settings';
 import { selectRange } from '../input/range';
 import { noteName } from '../music/theory';
 
-export function Seg<T extends string | number>(props: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label?: string }) {
+export function Seg<T extends string | number>(props: { value: T; options: { value: T; label: string; lang?: string }[]; onChange: (v: T) => void; label?: string }) {
   return (
     <div className="seg" role="group" aria-label={props.label}>
       {props.options.map((o) => (
-        <button key={String(o.value)} aria-pressed={o.value === props.value} onClick={() => props.onChange(o.value)}>
+        <button key={String(o.value)} lang={o.lang} aria-pressed={o.value === props.value} onClick={() => props.onChange(o.value)}>
           {o.label}
         </button>
       ))}
@@ -82,7 +83,7 @@ export function ConfirmButton({ label, confirm, hint, onConfirm, className = 'bt
 
 export function Stars({ n }: { n: number }) {
   return (
-    <span className="stars" role="img" aria-label={`Difficulty ${n} of 5`} title={`Difficulty ${n} of 5`}>
+    <span className="stars" role="img" aria-label={t('Difficulty {n} of 5', { n })} title={t('Difficulty {n} of 5', { n })}>
       {[1, 2, 3, 4, 5].map((i) => (
         <span key={i} className={i <= n ? '' : 'off'}>
           {i <= n ? '◆' : '◇'}
@@ -92,6 +93,11 @@ export function Stars({ n }: { n: number }) {
   );
 }
 
+/** For `ref` on the button a screen starts on: focused, without scrolling the page down to it. */
+export const startHere = (el: HTMLElement | null): void => el?.focus({ preventScroll: true });
+
+const rangeLabel = (p: { lo: number; hi: number }): string => `${t('{n} keys', { n: p.hi - p.lo + 1 })} (${noteName(p.lo)}–${noteName(p.hi)})`;
+
 export function KeyboardRange({ connectedOnly = false }: { connectedOnly?: boolean }) {
   const hub = game().input;
   const id = useStore(hub.status, s => s.activeInputId);
@@ -99,16 +105,16 @@ export function KeyboardRange({ connectedOnly = false }: { connectedOnly?: boole
   if (connectedOnly && !id) return null;
   const preset = RANGE_PRESETS.find(p => p.lo === s.lowNote && p.hi === s.highNote);
   const auto = id && !s.keyboardRanges?.[id];
-  const label = preset?.label ?? `${noteName(s.lowNote)} to ${noteName(s.highNote)}`;
+  const label = preset ? rangeLabel(preset) : `${noteName(s.lowNote)}–${noteName(s.highNote)}`;
   return (
-    <select aria-label="Keyboard range" value={auto ? 'auto' : preset?.label ?? 'custom'} onChange={e => {
+    <select aria-label={t('Keyboard range')} value={auto ? 'auto' : preset?.label ?? 'custom'} onChange={e => {
       const p = RANGE_PRESETS.find(p => p.label === e.target.value);
       if (p) selectRange(hub, [p.lo, p.hi]);
       else if (e.target.value === 'auto') selectRange(hub, null);
     }}>
-      {id && <option value="auto">{auto ? `Auto · ${label}` : 'Auto'}</option>}
+      {id && <option value="auto">{auto ? `${t('Auto')} · ${label}` : t('Auto')}</option>}
       {!preset && !auto && <option value="custom">{label}</option>}
-      {RANGE_PRESETS.map(p => <option key={p.label}>{p.label}</option>)}
+      {RANGE_PRESETS.map(p => <option key={p.label} value={p.label}>{rangeLabel(p)}</option>)}
     </select>
   );
 }
@@ -117,33 +123,33 @@ export function MidiChip() {
   const st = useStore(game().input.status, (s) => s);
   const input = useStore(settings, s => s.midiInput);
   let dot = '';
-  let text = 'Computer keys: A to ; plays C4 up, Z and X shift octaves';
+  let text = t('Computer keys: A is middle C, Z and X change the octave');
   if (st.permission === 'granted' && st.devices.length > 0) {
     const active = st.devices.find(d => d.id === st.activeInputId);
     dot = active ? 'on' : 'warn';
-    text = active?.name ?? (input === 'all' ? 'Play a key to choose a MIDI keyboard.' : 'Selected keyboard offline. Choose an input in Settings.');
+    text = active?.name ?? t(input === 'all' ? 'Play a key to choose a MIDI keyboard.' : 'Selected keyboard offline. Choose an input in Settings.');
   } else if (st.permission === 'granted') {
     dot = 'warn';
-    text = 'MIDI ready, no device. Plug in the keyboard.';
+    text = t('MIDI ready, no device. Plug in the keyboard.');
   } else if (st.permission === 'denied') {
     dot = 'warn';
-    text = 'MIDI blocked. Allow MIDI for this site in Chrome.';
+    text = t('MIDI blocked. Allow MIDI for this site in Chrome.');
   } else if (st.permission === 'unsupported') {
     dot = 'warn';
-    text = 'This browser has no Web MIDI. Use Chrome or Edge.';
+    text = t('This browser has no Web MIDI. Use Chrome or Edge.');
   }
   return (
-    <span className="chip" title={st.lastNote !== null ? `Last note ${st.lastNote} at velocity ${st.lastVel}` : undefined}>
+    <span className="chip" title={st.lastNote !== null ? t('Last note {note} at velocity {vel}', { note: noteName(st.lastNote), vel: st.lastVel }) : undefined}>
       <span className={`dot ${dot}`} />
       {text}
     </span>
   );
 }
 
-export function BackButton({ onClick, label = 'Back' }: { onClick: () => void; label?: string }) {
+export function BackButton({ onClick, label }: { onClick: () => void; label?: string }) {
   return (
     <button className="btn ghost small" onClick={onClick}>
-      ← {label} <kbd>Esc</kbd>
+      ← {label ?? t('Back')} <kbd>{t('Esc')}</kbd>
     </button>
   );
 }
@@ -171,7 +177,7 @@ export function Ring({ value, size = 170, label }: { value: number; size?: numbe
       </svg>
       <div className="lbl">
         <div>
-          <div className="v">{Math.round(value * 100)}%</div>
+          <div className="v">{pct(value)}</div>
           <div className="k">{label}</div>
         </div>
       </div>

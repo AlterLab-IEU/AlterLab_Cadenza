@@ -13,6 +13,7 @@ import { Art } from './art';
 import { TandemPicker } from './Tandem';
 import { tandemCleared, tandemNext } from '../modes/tandem';
 import { RUNGS } from '../music/tandem';
+import { num, t, tn } from '../core/i18n';
 
 /** The order of the training list: reading, harmony, touch, technique, the two hands, ear. */
 const GAMES: ArcadeId[] = ['notehunt', 'chordsiege', 'updraft', 'scalerunner', 'tandem', 'echo'];
@@ -39,15 +40,15 @@ export function ArcadeMenu() {
   const [sel, setSel] = useState<ArcadeId>(() => (app.get().arcade === 'tandem' ? 'tandem' : 'notehunt'));
   const controls: Record<ArcadeId, React.ReactNode> = {
     notehunt: (
-      <Seg value={tier} onChange={setTier} label="Tier" options={[{ value: 'lanes', label: 'In lane' }, { value: 'names', label: 'Names' }, { value: 'octaves', label: 'With octave' }, { value: 'staff', label: 'On the staff' }]} />
+      <Seg value={tier} onChange={setTier} label={t('Tier')} options={[{ value: 'lanes', label: t('In lane') }, { value: 'names', label: t('Names') }, { value: 'octaves', label: t('With octave') }, { value: 'staff', label: t('On the staff') }]} />
     ),
     chordsiege: (
       <>
-        <Seg value={wave} onChange={setWave} label="Start wave" options={[{ value: 1, label: 'C major' }, { value: 2, label: 'All triads' }, { value: 3, label: 'Sevenths' }, { value: 4, label: 'Colours' }]} />
-        <Toggle checked={hints} onChange={setHints}>Show chord tones</Toggle>
+        <Seg value={wave} onChange={setWave} label={t('Start wave')} options={[{ value: 1, label: t('C major') }, { value: 2, label: t('All triads') }, { value: 3, label: t('Sevenths') }, { value: 4, label: t('Colours') }]} />
+        <Toggle checked={hints} onChange={setHints}>{t('Show chord tones')}</Toggle>
       </>
     ),
-    updraft: <p className="note">90 seconds. Any key, any octave: only how hard you play matters.</p>,
+    updraft: null,
     scalerunner: (
       <>
         <div className="keys12">
@@ -55,12 +56,12 @@ export function ArcadeMenu() {
             <button key={n} className={[1, 3, 6, 8, 10].includes(i) ? 'blk' : ''} aria-pressed={root === i} onClick={() => setRoot(i)}>{n}</button>
           ))}
         </div>
-        <Seg value={scale} onChange={setScale} label="Scale" options={(['major', 'minor', 'harmMinor', 'majPent', 'minPent', 'blues'] as ScaleId[]).map((s) => ({ value: s, label: SCALES[s].name }))} />
-        <Seg value={hand} onChange={setHand} label="Hand" options={[{ value: 'R', label: 'Right' }, { value: 'L', label: 'Left' }]} />
+        <Seg value={scale} onChange={setScale} label={t('Scale')} options={(['major', 'minor', 'harmMinor', 'majPent', 'minPent', 'blues'] as ScaleId[]).map((s) => ({ value: s, label: t(SCALES[s].name) }))} />
+        <Seg value={hand} onChange={setHand} label={t('Hand')} options={[{ value: 'R', label: t('Right') }, { value: 'L', label: t('Left') }]} />
       </>
     ),
     tandem: <TandemPicker rung={rung} onChange={setRung} />,
-    echo: <p className="note">Three lives. The first levels light the keys as they sound; after that it is your ears alone.</p>,
+    echo: null,
   };
   const start: Record<ArcadeId, () => void> = {
     notehunt: () => game().startArcade('notehunt', { tier }),
@@ -79,20 +80,20 @@ export function ArcadeMenu() {
       <div className="page-head">
         <div>
           <BackButton onClick={() => game().go('home')} />
-          <h1>Training</h1>
+          <h1>{t('Training')}</h1>
         </div>
         {scaleRun && (
-          <span className="chip">Last Scale Runner: best clean tempo {scaleRun.bestBpm || '—'} BPM{scaleRun.record ? ' · new record' : ''}</span>
+          <span className="chip">{t('Last Scale Runner: best clean tempo {n} BPM', { n: scaleRun.bestBpm || '—' })}{scaleRun.record ? ` · ${t('new best')}` : ''}</span>
         )}
         {tandemRun && (
           <span className="chip">
-            {tandemRun.finished ? 'Tandem: the whole ladder cleared' : `Last Tandem: ${tandemRun.cleared} rung${tandemRun.cleared === 1 ? '' : 's'} cleared, stopped on ${RUNGS[tandemRun.rung].title}${tandemRun.bpm ? ` at ${tandemRun.bpm} BPM` : ''}`}
-            {tandemRun.record ? ' · new best' : ''}
+            {tandemRun.finished ? t('Tandem: the whole ladder cleared') : `${tn(tandemRun.cleared, 'Last Tandem: {n} rung cleared, stopped on {rung}', 'Last Tandem: {n} rungs cleared, stopped on {rung}', { rung: t(RUNGS[tandemRun.rung].title) })}${tandemRun.bpm ? ` · ${tandemRun.bpm} BPM` : ''}`}
+            {tandemRun.record ? ` · ${t('new best')}` : ''}
           </span>
         )}
       </div>
       <div className="training">
-        <div className="game-list" role="listbox" aria-label="Games">
+        <div className="game-list" role="listbox" aria-label={t('Games')}>
           {GAMES.map((id) => {
             const g = ARCADE_INFO[id];
             const b = bestOf(id);
@@ -100,10 +101,10 @@ export function ArcadeMenu() {
               <button key={id} role="option" aria-selected={sel === id} className="game-row" onClick={() => { game().sfx?.tick(); setSel(id); }} onDoubleClick={start[id]}>
                 <Art name={CARD_ART[id][0]} fallback={CARD_ART[id][1]} className="art" />
                 <span className="txt">
-                  <span className="skill">{g.skill}</span>
-                  <span className="t">{g.title}</span>
+                  <span className="t">{t(g.title)}</span>
+                  <span className="skill">{t(g.skill)}</span>
                 </span>
-                <span className="best">{b > 0 ? <><b>{b.toLocaleString('en-GB')}</b><span>{id === 'scalerunner' ? 'BPM' : id === 'tandem' ? `of ${RUNGS.length}` : 'best'}</span></> : <span>new</span>}</span>
+                <span className="best">{b > 0 ? <><b>{num(b)}</b><span>{id === 'scalerunner' ? 'BPM' : id === 'tandem' ? t('of {n}', { n: RUNGS.length }) : t('best')}</span></> : <span>{t('new')}</span>}</span>
               </button>
             );
           })}
@@ -112,18 +113,18 @@ export function ArcadeMenu() {
           <div className="top">
             <Art name={CARD_ART[sel][0]} fallback={CARD_ART[sel][1]} className="art" />
             <div>
-              <div className="skill">{info.skill}</div>
-              <h2>{info.title}</h2>
+              <h2>{t(info.title)}</h2>
+              <div className="skill">{t(info.skill)}</div>
             </div>
           </div>
-          <p className="blurb">{info.blurb}</p>
-          <div className="controls">{controls[sel]}</div>
+          <p className="blurb">{t(info.blurb)}</p>
+          <ul className="does">{info.does.map((d) => <li key={d}>{t(d)}</li>)}</ul>
+          {controls[sel] && <div className="controls">{controls[sel]}</div>}
           <div className="spread">
-            <span className="after">{info.after}</span>
-            <span className="mono muted" style={{ fontSize: 12 }}>{sel === 'scalerunner' ? (best > 0 ? `Best clean run ${best} BPM` : 'No clean run yet') : sel === 'tandem' ? `${best} of ${RUNGS.length} rungs cleared` : `Best ${best.toLocaleString('en-GB')}`}</span>
+            <span className="mono muted" style={{ fontSize: 12 }}>{sel === 'scalerunner' ? (best > 0 ? t('Best clean run {n} BPM', { n: best }) : t('No clean run yet')) : sel === 'tandem' ? t('{a} of {b} rungs cleared', { a: best, b: RUNGS.length }) : best > 0 ? t('Best {n}', { n: num(best) }) : t('Not played yet')}</span>
           </div>
           <div className="actions">
-            <button className="btn primary" onClick={start[sel]}>Play {info.title}</button>
+            <button className="btn primary" onClick={start[sel]}>{t('Play {title}', { title: t(info.title) })}</button>
           </div>
         </div>
       </div>
@@ -143,32 +144,55 @@ function StartCard({ game: id, run, prompt }: { game: ArcadeId; run: number; pro
   const info = ARCADE_INFO[id];
   return (
     <div className="start-card" key={run} aria-live="polite">
-      <div className="eyebrow">{info.skill}</div>
-      <div className="title">{info.title}</div>
+      <div className="eyebrow">{t(info.skill)}</div>
+      <div className="title">{t(info.title)}</div>
       <div className="say">{prompt}</div>
-      <div className="ready">Get ready</div>
+      <div className="ready">{t('Get ready')}</div>
     </div>
+  );
+}
+
+/** What you have hit so far, kept the way you would on paper: four strokes and one across. */
+function Tally({ n }: { n: number }) {
+  const shown = Math.min(n, 100);
+  const groups = Math.ceil(shown / 5);
+  const cols = 5;
+  // hand-drawn, but the same every time: each stroke leans by an amount fixed by its place
+  const lean = (i: number) => (((i * 7919) % 11) - 5) * 0.32;
+  return (
+    <svg className="tally" viewBox={`0 0 ${cols * 38} ${Math.max(1, Math.ceil(groups / cols)) * 34}`} width={cols * 38} aria-hidden="true">
+      {Array.from({ length: shown }, (_, i) => {
+        const g = Math.floor(i / 5);
+        const x = (g % cols) * 38 + 5;
+        const y = Math.floor(g / cols) * 34 + 4;
+        const k = i % 5;
+        return k < 4
+          ? <path key={i} d={`M${x + k * 6 + lean(i)} ${y} L${x + k * 6 - lean(i)} ${y + 22}`} />
+          : <path key={i} d={`M${x - 4} ${y + 17} L${x + 23} ${y + 5 + lean(i)}`} />;
+      })}
+    </svg>
   );
 }
 
 export function ArcadeHudView() {
   const h = useStore(arcadeHud, (s) => s);
   const overlay = useStore(app, (s) => s.overlay);
-  const listening = h.game === 'echo' && /^Listen/.test(h.prompt);
+  const listening = h.game === 'echo' && h.prompt === t('Listen…');
   return (
     <div className="screen hud">
       {h.game && !h.over && <StartCard game={h.game} run={h.run} prompt={h.prompt} />}
       <div className="tl">
         <div className="title">{h.title}</div>
         <div className="sub">{h.prompt}</div>
-        <div className="section">◆ Level {h.level}</div>
+        <div className="section">{t(h.game === 'chordsiege' ? 'Wave {n}' : 'Level {n}', { n: h.level })}</div>
+        {h.tally !== null && h.tally !== undefined && <Tally n={h.tally} />}
       </div>
       <div className="tr">
-        <div className="score">{Math.round(h.score).toLocaleString('en-GB')}</div>
+        <div className="score">{num(h.score)}</div>
         <div className="meta">
-          {h.combo > 1 && <span className="mono">{h.combo} combo</span>}
-          {h.time !== null && <span className="mono">{h.time}s</span>}
-          <span className="mono muted">best {h.best.toLocaleString('en-GB')}</span>
+          {h.combo > 1 && <span className="mono">{t('{n} in a row', { n: h.combo })}</span>}
+          {h.time !== null && <span className="mono">{t('{n} s', { n: h.time })}</span>}
+          <span className="mono muted">{t('best')} {num(h.best)}</span>
         </div>
         {h.maxLives > 0 && (
           <div className="lives" style={{ marginTop: 10 }}>
@@ -178,8 +202,8 @@ export function ArcadeHudView() {
       </div>
       {h.meter !== null && (
         <div className="dyn-wrap">
-          <div className="eyebrow" style={{ marginBottom: 10 }}>Your touch</div>
-          <div className="dyn" aria-label="Touch meter">
+          <div className="eyebrow" style={{ marginBottom: 10 }}>{t('Your touch')}</div>
+          <div className="dyn" aria-label={t('Touch meter')}>
             {DYNAMICS.map((d) => {
               const on = h.meter !== null && h.meter * 127 >= d.lo && h.meter * 127 <= d.hi;
               return (
@@ -194,14 +218,14 @@ export function ArcadeHudView() {
       )}
       {h.slots && (
         <div className={`echo-card ${listening ? 'listening' : 'turn'}`}>
-          <div className="eyebrow">{h.slots.n} notes · level {h.level}</div>
-          <div className="state">{listening ? 'Listen' : 'Your turn'}</div>
-          <div className="echo-slots" aria-label={`${h.slots.done} of ${h.slots.n} notes`}>
+          <div className="eyebrow">{t('{n} notes', { n: h.slots.n })} · {t('Level {n}', { n: h.level })}</div>
+          <div className="state">{t(listening ? 'Listen' : 'Your turn')}</div>
+          <div className="echo-slots" aria-label={t('{a} of {b}', { a: h.slots.done, b: h.slots.n })}>
             {Array.from({ length: h.slots.n }, (_, i) => (
               <i key={i} className={i < (h.slots?.done ?? 0) ? 'on' : h.slots?.wrong && i === h.slots.done ? 'bad' : ''} />
             ))}
           </div>
-          <div className="hint">{listening ? 'The piano plays the phrase once' : 'Play it back, note for note'}</div>
+          <div className="hint">{t(listening ? 'The piano plays the phrase once' : 'Play it back, note for note')}</div>
         </div>
       )}
       {h.flash && (
@@ -212,30 +236,30 @@ export function ArcadeHudView() {
       {h.over && (
         <div className="overlay interactive">
           <div className="panel pause" style={{ textAlign: 'center' }}>
-            <div className="eyebrow">Game over</div>
-            <div className="score" style={{ fontSize: 56 }}>{h.over.score.toLocaleString('en-GB')}</div>
+            <div className="eyebrow">{t('Game over')}</div>
+            <div className="score" style={{ fontSize: 56 }}>{num(h.over.score)}</div>
             <div className="muted">{h.over.detail}</div>
-            {h.over.record && <div><span className="newbest">New best</span></div>}
-            <button className="btn primary" autoFocus onClick={() => game().restartArcade()}>Again</button>
-            <button className="btn ghost" onClick={() => game().go('arcade')}>Training menu</button>
+            {h.over.record && <div><span className="newbest">{t('New best')}</span></div>}
+            <button className="btn primary" autoFocus onClick={() => game().restartArcade()}>{t('Again')}</button>
+            <button className="btn ghost" onClick={() => game().go('arcade')}>{t('Training menu')}</button>
           </div>
         </div>
       )}
       {overlay === 'pause' && !h.over && (
         <div className="overlay interactive">
           <div className="panel pause">
-            <div className="eyebrow">Paused</div>
+            <div className="eyebrow">{t('Paused')}</div>
             <h2>{h.title}</h2>
-            <button className="btn primary" autoFocus onClick={() => game().arcadePauseToggle()}>Resume</button>
-            <button className="btn" onClick={() => game().restartArcade()}>Start again</button>
-            <button className="btn ghost" onClick={() => game().go('arcade')}>Quit to training</button>
+            <button className="btn primary" autoFocus onClick={() => game().arcadePauseToggle()}>{t('Resume')}</button>
+            <button className="btn" onClick={() => game().restartArcade()}>{t('Start again')}</button>
+            <button className="btn ghost" onClick={() => game().go('arcade')}>{t('Quit to training')}</button>
           </div>
         </div>
       )}
       <div className="bottom">
         <div className="bl-row">
           <span />
-          <span><kbd>Esc</kbd> pause</span>
+          <span><kbd>{t('Esc')}</kbd>{' '}{t('pause')}</span>
         </div>
       </div>
     </div>

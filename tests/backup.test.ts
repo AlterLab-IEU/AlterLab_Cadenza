@@ -33,6 +33,13 @@ async function expectOriginal() {
   expect(await allMidis()).toEqual([original]);
 }
 
+it('keeps the choice of hands with an imported file', async () => {
+  const hands = { right: [0], left: [0], split: 55 };
+  await restoreBackup(file({ midis: [{ ...midi, hands }] }));
+  expect((await allMidis())[0].hands).toEqual(hands);
+  expect((await makeBackup()).midis[0]).toMatchObject({ hands });
+});
+
 describe('backup validation', () => {
   it.each([
     ['unknown version', { version: 2 }],

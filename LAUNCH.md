@@ -30,9 +30,22 @@ access to the samples. For a reproducible listening test, use the same bank on e
 - [ ] On each keyboard, verify middle C, a quiet and loud note, a chord, note releases and the sustain pedal.
       Run **Calibrate** with the actual speakers or headphones. Listen for delay, duplicate sound and stuck notes.
 - [ ] Play **Rests and offbeats** with the click. Complete a guided piece and reopen it after refreshing.
+- [ ] Play a slow piece and let one long note go early: the pop-up and the result should both say so. Play a piece
+      written with pedal, once with and once without, and check that the pedal line of the result agrees with your foot.
+- [ ] After a run choose **Play my take**. Notes, loudness and pedal should be what you played.
+- [ ] Import a multi-track MIDI file and give each hand its track. Change the hands afterwards.
 - [ ] Import a wide-range MIDI file. Play it on 61 keys, then restart on 88 keys and verify the original pitches.
 - [ ] With the piano selected in **MIDI input**, disconnect the other controller. The song should continue.
       Disconnect the selected device while holding a chord. The song should pause and the notes should stop.
+
+## Players
+
+No automated check answers these. Watch, and do not help.
+
+- [ ] A beginner who does not read music does lessons 1 to 4 alone. Note where they stop, and whether they want lesson 5.
+- [ ] The same in Turkish, with a Turkish speaker: is anything unclear, or wrong as a music teacher would say it?
+- [ ] Someone who plays takes a two- or three-diamond piece to a clean run. Is the judging of long notes fair?
+- [ ] The three of them open the app again a day later. Does today's practice list make sense to them?
 
 ## Hosted preview
 

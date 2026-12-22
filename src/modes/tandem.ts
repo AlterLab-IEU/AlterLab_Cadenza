@@ -10,6 +10,7 @@
 // "Clean" asks more than right notes: where the hands play together they must land together. The spread between
 // the hands is measured between two key presses, so it does not depend on the audio delay or its calibration.
 
+import { pct, t, tn } from '../core/i18n';
 import { createStore } from '../core/store';
 import { arcadeRecord } from '../core/progress';
 import { TUNING } from '../game/tuning';
@@ -107,8 +108,6 @@ export function tandemNext(): number {
   return i < 0 ? RUNGS.length - 1 : i;
 }
 
-const pct = (v: number): string => `${Math.round(v * 100)}%`;
-const HAND_NAME: Record<Hand, string> = { L: 'left', R: 'right' };
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 type Banner = NonNullable<CoachMove['banner']>;
@@ -202,14 +201,14 @@ export class TandemSession {
     this.frac = Math.max(floor, this.frac - TUNING.tandem.step);
     this.stale = 0;
     this.fails = 0;
-    return { text: `${this.bpm()} BPM`, sub: `Easing the tempo. One rhythm, not two: ${this.words()}.`, kind: 'down' };
+    return { text: `${this.bpm()} BPM`, sub: t('Easing the tempo. One rhythm, not two: {words}.', { words: this.words() }), kind: 'down' };
   }
 
   /** The combined rhythm in words, or the rung's own phrase for it. */
   private words(): string {
     const w = sayIt(this.rung).split(', ');
-    const said = w.length > 8 ? `${w.slice(0, 4).join(', ')}, and on` : w.join(', ');
-    return this.rung.say ? `${said} ("${this.rung.say}")` : said;
+    const said = w.length > 8 ? t('{words}, and on', { words: w.slice(0, 4).join(', ') }) : w.join(', ');
+    return this.rung.say ? `${said} ("${t(this.rung.say)}")` : said;
   }
 
   private clear(): { banner: Banner; finish: boolean } {
@@ -223,11 +222,11 @@ export class TandemSession {
     this.clearedNow++;
     if (this.r + 1 >= RUNGS.length) {
       this.finished = true;
-      return { banner: { text: 'Ladder complete', sub: `${RUNGS.length} rungs. Two hands, one rhythm.`, kind: 'clean' }, finish: true };
+      return { banner: { text: t('Ladder complete'), sub: t('{n} rungs. Two hands, one rhythm.', { n: RUNGS.length }), kind: 'clean' }, finish: true };
     }
     this.r++;
     this.enter();
-    return { banner: { text: 'Rung cleared', sub: `${rung.title} at ${rung.goal} BPM. Next: ${this.rung.title}.`, kind: 'clean' }, finish: false };
+    return { banner: { text: t('Rung cleared'), sub: t('{rung} at {bpm} BPM. Next: {next}.', { rung: t(rung.title), bpm: rung.goal, next: t(this.rung.title) }), kind: 'clean' }, finish: false };
   }
 
   /** A pass has ended: judge it and say how the next one is played. */
@@ -239,15 +238,15 @@ export class TandemSession {
     let finish = false;
     if (this.stage === 'listen') {
       this.stage = 'walk';
-      banner = { text: 'Note by note', sub: `No clock yet, the song waits for you. ${cap(this.words())}.`, kind: 'info' };
+      banner = { text: t('Note by note'), sub: `${t('No clock yet, the song waits for you.')} ${cap(this.words())}.`, kind: 'info' };
     } else if (this.stage === 'walk') {
       if (s.acc >= T.walk) {
         this.stage = 'time';
-        banner = { text: `${this.bpm()} BPM`, sub: 'Now with the click, slowly. Count one rhythm, not two.', kind: 'up' };
-      } else banner = { text: 'Again', sub: `${pct(s.acc)}. No clock yet: find the keys in both hands before you play.`, kind: 'info' };
+        banner = { text: `${this.bpm()} BPM`, sub: t('Now with the click, slowly. Count one rhythm, not two.'), kind: 'up' };
+      } else banner = { text: t('Again'), sub: t('{pct}. No clock yet: find the keys in both hands before you play.', { pct: pct(s.acc) }), kind: 'info' };
       last = { acc: s.acc, left: null, right: null, spreadMs: null, leftLagMs: null };
     } else {
-      // a tempo the player set by hand (the - and = keys) is the tempo from here on
+      // a tempo the player set by hand (the up and down arrows) is the tempo from here on
       const played = (s.speed * BASE_BPM) / this.rung.goal;
       if (Math.abs(played - this.frac) > 0.005) this.frac = Math.min(1, Math.max(this.bounds().floor, played));
       const hand = this.hands(s);
@@ -260,17 +259,17 @@ export class TandemSession {
       };
       if (this.stage === 'solo' && this.solo) {
         const a = hand[this.solo] ?? 0;
-        const name = HAND_NAME[this.solo];
+        const solo = this.solo;
         if (a >= T.clean) {
           this.stage = 'time';
           this.solo = null;
           this.fails = 0;
           this.stale = 0;
-          banner = { text: 'Together again', sub: `${cap(name)} hand clean at ${pct(a)}. The same tempo, both hands.`, kind: 'up' };
+          banner = { text: t('Together again'), sub: t(solo === 'L' ? 'Left hand clean at {pct}. The same tempo, both hands.' : 'Right hand clean at {pct}. The same tempo, both hands.', { pct: pct(a) }), kind: 'up' };
         } else {
           this.fails++;
           const eased = this.fails >= T.roughPasses ? this.slower() : null;
-          banner = eased ?? { text: 'Again', sub: `${cap(name)} hand ${pct(a)}. The piano has the other part.`, kind: 'info' };
+          banner = eased ?? { text: t('Again'), sub: t(solo === 'L' ? 'Left hand {pct}. The piano has the other part.' : 'Right hand {pct}. The piano has the other part.', { pct: pct(a) }), kind: 'info' };
         }
       } else {
         const l = hand.L ?? 0;
@@ -280,9 +279,9 @@ export class TandemSession {
         const apart = s.spread !== null && s.spread > T.spread;
         const rough = s.acc < T.rough || weak < T.rough;
         const ms = last.spreadMs;
-        const lead = last.leftLagMs !== null && Math.abs(last.leftLagMs) >= 25 ? `, the ${last.leftLagMs > 0 ? 'left' : 'right'} late` : '';
-        const within = ms === null ? '' : `, hands within ${ms} ms`;
-        const detail = `${pct(s.acc)}. Left ${pct(l)}, right ${pct(r)}${s.wrong ? `, ${s.wrong} wrong key${s.wrong > 1 ? 's' : ''}` : ''}.`;
+        const lead = last.leftLagMs !== null && Math.abs(last.leftLagMs) >= 25 ? t(last.leftLagMs > 0 ? ', the left late' : ', the right late') : '';
+        const within = ms === null ? '' : t(', hands within {ms} ms', { ms });
+        const detail = `${t('{pct}. Left {left}, right {right}', { pct: pct(s.acc), left: pct(l), right: pct(r) })}${s.wrong ? tn(s.wrong, ', {n} wrong key', ', {n} wrong keys') : ''}.`;
         if (clean && !apart) {
           this.fails = 0;
           this.stale = 0;
@@ -300,10 +299,10 @@ export class TandemSession {
               finish = c.finish;
               // the next rung starts with nothing said about it yet
               if (!finish) last = null;
-            } else banner = { text: 'Once more', sub: `${pct(s.acc)} at ${this.rung.goal} BPM${within}. One more clean pass clears the rung.`, kind: 'up' };
+            } else banner = { text: t('Once more'), sub: t('{pct} at {bpm} BPM{within}. One more clean pass clears the rung.', { pct: pct(s.acc), bpm: this.rung.goal, within }), kind: 'up' };
           } else {
             this.frac = Math.min(1, this.frac + (s.acc >= T.flying ? T.leap : T.step));
-            banner = { text: `${this.bpm()} BPM`, sub: `Clean at ${pct(s.acc)}${within}. Faster.`, kind: 'up' };
+            banner = { text: `${this.bpm()} BPM`, sub: t('Clean at {pct}{within}. Faster.', { pct: pct(s.acc), within }), kind: 'up' };
           }
         } else {
           this.atGoal = 0;
@@ -318,21 +317,21 @@ export class TandemSession {
                 this.stage = 'solo';
                 this.solo = one;
                 this.stale = 0;
-                help = { text: `${cap(HAND_NAME[one])} hand alone`, sub: `It slips when the ${HAND_NAME[one === 'L' ? 'R' : 'L']} joins (${pct(weak)}). The piano plays the other part: one clean pass, then together.`, kind: 'info' };
+                help = { text: t(one === 'L' ? 'Left hand alone' : 'Right hand alone'), sub: t(one === 'L' ? 'It slips when the right joins ({pct}). The piano plays the other part: one clean pass, then together.' : 'It slips when the left joins ({pct}). The piano plays the other part: one clean pass, then together.', { pct: pct(weak) }), kind: 'info' };
               } else {
                 help = this.slower();
                 if (!help) {
                   this.stage = 'walk';
                   this.stale = 0;
-                  help = { text: 'Note by note', sub: `Out of time again. ${cap(this.words())}.`, kind: 'info' };
+                  help = { text: t('Note by note'), sub: `${t('Out of time again.')} ${cap(this.words())}.`, kind: 'info' };
                 }
               }
             }
           } else this.fails = 0;
           if (!help && this.stale >= T.stalePasses) help = this.slower();
           banner = help ?? (clean && apart
-            ? { text: 'Land together', sub: `Right notes, but the hands fell ${ms} ms apart${lead}. Same tempo: drop both fingers as one.`, kind: 'info' }
-            : { text: 'Again', sub: detail, kind: 'info' });
+            ? { text: t('Land together'), sub: t('Right notes, but the hands fell {ms} ms apart{lead}. Same tempo: drop both fingers as one.', { ms: ms ?? 0, lead }), kind: 'info' }
+            : { text: t('Again'), sub: detail, kind: 'info' });
         }
       }
     }

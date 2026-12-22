@@ -158,6 +158,7 @@ export function computeChordLabels(song: Song): Song['chordLabels'] {
   // chord names spelled in the piece's key: G♯ and D♯ in C♯ minor, not A♭ and E♭
   const key = song.keyName ? parseKey(song.keyName) : null;
   const speller = key ? keySpeller(key) : null;
+  let from = 0; // the first note that can still be held under this onset
   for (const c of clusters) {
     let name: string | null = null;
     if (chart.length) {
@@ -167,8 +168,12 @@ export function computeChordLabels(song: Song): Song['chordLabels'] {
       // A bass note struck earlier and still held under this onset belongs to the chord (Satie's left hand plays
       // the bass on one and the chord on two).
       const low = Math.min(...c.notes.map((n) => n.midi));
-      const held = song.notes.filter((n) => n.t < c.t - 0.02 && n.t + n.dur > c.t + 0.05 && n.midi < low && n.t > c.t - song.barDur);
-      const bass = held.length ? held.reduce((a, b) => (b.midi < a.midi ? b : a)) : null;
+      while (from < song.notes.length && song.notes[from].t <= c.t - song.barDur) from++;
+      let bass: Note | null = null;
+      for (let i = from; i < song.notes.length && song.notes[i].t < c.t - 0.02; i++) {
+        const n = song.notes[i];
+        if (n.t + n.dur > c.t + 0.05 && n.midi < low && (!bass || n.midi < bass.midi)) bass = n;
+      }
       const pitches = c.notes.map((n) => n.midi).concat(bass ? [bass.midi] : []);
       if (pitches.length < 3) continue;
       const ch = detectChord(pitches, 4.5);

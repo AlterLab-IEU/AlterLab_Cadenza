@@ -59,7 +59,15 @@ export interface Settings {
   fingering: boolean;
   /** The grand staff above the highway that follows the playhead. */
   staff: boolean;
+  /** Long notes have to be held: letting go of one early costs half of it. */
+  judgeLength: boolean;
+  lang: 'en' | 'tr';
 }
+
+/** The left hand's ink until 22 December 2026: a brown that sank into the lanes. Saved settings still carry it. */
+const OLD_LEFT = '#5A3E2B';
+
+const systemLang = (): 'en' | 'tr' => (typeof navigator !== 'undefined' && /^tr\b/i.test(navigator.language ?? '') ? 'tr' : 'en');
 
 export const DEFAULT_SETTINGS: Settings = {
   midiInput: 'all',
@@ -79,13 +87,15 @@ export const DEFAULT_SETTINGS: Settings = {
   calibrationMs: 0,
   calibrated: false,
   bindings: {},
-  leftColor: '#5A3E2B',
+  leftColor: '#24584A',
   rightColor: '#1B1A17',
   relaxedTiming: false,
   reduceMotion: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   lockCamera: false,
   fingering: true,
   staff: true,
+  judgeLength: true,
+  lang: systemLang(),
 };
 
 export const RANGE_PRESETS: { label: string; lo: number; hi: number }[] = [
@@ -107,6 +117,7 @@ function load(): Settings {
       const s = JSON.parse(raw) as Partial<Settings>;
       // saved before the flag existed: an offset other than zero was measured
       if (s.calibrated === undefined) s.calibrated = (s.calibrationMs ?? 0) !== 0;
+      if (s.leftColor?.toUpperCase() === OLD_LEFT.toUpperCase()) delete s.leftColor;
       return { ...DEFAULT_SETTINGS, ...s };
     }
     // From the concert-grand build: keep the player's setup (MIDI, range, calibration, volumes, bindings) but

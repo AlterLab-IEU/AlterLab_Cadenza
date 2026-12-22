@@ -1,15 +1,14 @@
-// Note Hunt: crystals carrying a note drift toward the keyboard; play the note to shoot them down.
+// Note Hunt: printed cards carrying a note slide toward the keyboard; play the note before a card lands.
 // Tiers: in-lane (reflex), names (any octave), exact pitch with octave, and notation on a staff.
 
-import * as THREE from 'three';
+import { t as tr } from '../../core/i18n';
 import type { ModeController } from '../../game/context';
 import type { GameCtx } from '../../game/context';
 import type { NoteEvent } from '../../input/hub';
 import { ArcadeBase, arcadeHud, farScale } from './common';
 import { FLAT_NAMES, SHARP_NAMES, isBlack, noteName, octaveOf, pc } from '../../music/theory';
-import { canvasTexture, textCanvas } from '../../stage/labels';
 import { PALETTE } from '../../core/palette';
-import { staffCanvas } from '../../stage/staff';
+import { Card } from '../../stage/card';
 import { linRgb, rng } from '../../core/math';
 import { BLACK_TOP, WHITE_TOP } from '../../stage/keyboard3d';
 
@@ -17,16 +16,12 @@ export type HuntTier = 'lanes' | 'names' | 'octaves' | 'staff';
 
 interface Target {
   midi: number;
-  group: THREE.Group;
-  crystal: THREE.Mesh;
+  card: Card;
   x: number;
-  y: number;
   z: number;
-  spin: number;
-  born: number;
 }
 
-/** Where crystals appear: near enough to read, far enough for about ten seconds of flight. */
+/** Where cards appear: near enough to read, far enough for about ten seconds of flight. */
 const SPAWN_Z = 50;
 const RED_KEY: [number, number, number] = linRgb(PALETTE.red, 1);
 const AMBER = linRgb(PALETTE.rightHand, 1.4);
@@ -41,26 +36,22 @@ export class NoteHunt extends ArcadeBase implements ModeController {
   private interval = 2.4;
   private hits = 0;
   private rand = rng(Date.now() & 0xffff);
-  private crystalGeo = new THREE.OctahedronGeometry(0.85, 0);
-  private crystalEdges = new THREE.EdgesGeometry(this.crystalGeo);
-  private time = 0;
 
   constructor(ctx: GameCtx, private tier: HuntTier) {
     super(ctx, 'notehunt', 5);
-    this.shared.add(this.crystalGeo).add(this.crystalEdges);
-    arcadeHud.set({ prompt: this.promptFor() });
+    arcadeHud.set({ prompt: this.promptFor(), tally: 0 });
   }
 
   private promptFor(): string {
     switch (this.tier) {
       case 'lanes':
-        return 'Play the key under each crystal';
+        return tr('Play the key each card slides towards');
       case 'names':
-        return 'Play the named note, any octave';
+        return tr('Play the named note, any octave');
       case 'octaves':
-        return 'Play the exact pitch: C4 is middle C';
+        return tr('Play the exact key: C4 is middle C');
       case 'staff':
-        return 'Read the note on the staff and play it';
+        return tr('Read the note on the staff and play it');
     }
   }
 
@@ -89,11 +80,10 @@ export class NoteHunt extends ArcadeBase implements ModeController {
     return out;
   }
 
-  private label(midi: number): HTMLCanvasElement {
-    if (this.tier === 'staff') return staffCanvas(midi);
+  private name(midi: number): string {
     const flat = isBlack(midi) && this.rand() < 0.5;
-    const name = this.tier === 'octaves' ? `${(flat ? FLAT_NAMES : SHARP_NAMES)[pc(midi)]}${octaveOf(midi)}` : this.tier === 'names' ? (flat ? FLAT_NAMES : SHARP_NAMES)[pc(midi)] : noteName(midi, { octave: false });
-    return textCanvas(name, { px: 120, weight: 560, italic: true, color: PALETTE.ivory, glow: PALETTE.brass, glowBlur: 24 });
+    const name = (flat ? FLAT_NAMES : SHARP_NAMES)[pc(midi)];
+    return this.tier === 'octaves' ? `${name}${octaveOf(midi)}` : name;
   }
 
   private spawn(): void {
@@ -103,25 +93,22 @@ export class NoteHunt extends ArcadeBase implements ModeController {
     if (this.targets.some((t) => t.midi === midi)) midi = pool[Math.floor(this.rand() * pool.length)];
     const L = this.ctx.stage.layout;
     const inLane = this.tier === 'lanes';
-    const x = inLane ? L.x(midi) : (this.rand() - 0.5) * Math.min(14, L.width * 0.5);
-    const y = inLane ? 1.3 : 2.4 + this.rand() * 2.4;
-    const group = new THREE.Group();
-    const c = isBlack(midi) ? COOL : AMBER;
-    // An engraved crystal: paper facets with ink edges (a shade deeper for a black-key note).
-    void c;
-    const crystal = new THREE.Mesh(this.crystalGeo, new THREE.MeshStandardMaterial({ color: isBlack(midi) ? PALETTE.paper2 : PALETTE.paperBright, roughness: 0.85, flatShading: true }));
-    crystal.add(new THREE.LineSegments(this.crystalEdges, new THREE.LineBasicMaterial({ color: PALETTE.ink, toneMapped: false, fog: false })));
-    group.add(crystal);
-    const canvas = this.label(midi);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(canvas), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
-    const h = this.tier === 'staff' ? 4.2 : 3.0;
-    sp.scale.set((h * canvas.width) / canvas.height, h, 1);
-    sp.position.set(0, this.tier === 'staff' ? 2.9 : 2.1, 0);
-    group.add(sp);
-    group.position.set(x, y, -SPAWN_Z);
-    group.scale.setScalar(farScale(-SPAWN_Z, SPAWN_Z, 0.85));
-    this.ctx.stage.world.add(group);
-    this.targets.push({ midi, group, crystal, x, y, z: -SPAWN_Z, spin: (this.rand() - 0.5) * 3, born: this.time });
+    // clear of the last two cards, so none stands in front of another
+    const near = this.targets.slice(-2);
+    let x = L.x(midi);
+    if (!inLane) {
+      const span = Math.min(20, L.width * 0.62);
+      for (let k = 0; k < 12; k++) {
+        x = (this.rand() - 0.5) * span;
+        if (near.every((t) => Math.abs(t.x - x) > 5.2)) break;
+      }
+    }
+    const staff = this.tier === 'staff';
+    const card = new Card(staff ? { staff: midi } : { text: this.name(midi) }, staff ? 4.4 : inLane ? 2.2 : 3.4, inLane ? 0.35 : 0.9);
+    card.group.position.set(x, 0, -SPAWN_Z);
+    card.group.scale.setScalar(farScale(-SPAWN_Z, SPAWN_Z, 0.85));
+    this.ctx.stage.world.add(card.group);
+    this.targets.push({ midi, card, x, z: -SPAWN_Z });
   }
 
   noteOn(e: NoteEvent): void {
@@ -139,12 +126,13 @@ export class NoteHunt extends ArcadeBase implements ModeController {
     this.targets = this.targets.filter((x) => x !== t);
     const from = this.tmp.set(L.x(e.midi), (isBlack(e.midi) ? BLACK_TOP : WHITE_TOP) + 0.2, 0.2);
     const c = isBlack(t.midi) ? COOL : AMBER;
-    this.ctx.stage.fx.beam(from, t.group.position, c, 0.25);
-    this.ctx.stage.fx.explode(t.group.position, c, 90, 0.9);
-    this.ctx.stage.fx.ring(t.group.position.x, t.group.position.y, t.group.position.z, c, 2.4, 0.5, false);
+    const at = t.card.centre(this.tmp2);
+    this.ctx.stage.fx.beam(from, at, c, 0.25);
+    this.ctx.stage.fx.explode(at, c, 36, 0.7);
+    this.ctx.stage.fx.mark('tick', at.x, at.y, at.z, 3.4, PALETTE.blue, 0.7);
     this.ctx.sfx.shatter();
     this.ctx.stage.kick(0.35);
-    this.discard(t.group);
+    this.discard(t.card.group);
     this.combo++;
     this.hits++;
     const early = Math.max(0, Math.min(1, -t.z / SPAWN_Z));
@@ -153,7 +141,7 @@ export class NoteHunt extends ArcadeBase implements ModeController {
       this.level++;
       this.speed *= 1.12;
       this.interval = Math.max(0.75, this.interval * 0.88);
-      this.flash(`Level ${this.level}`, 'info');
+      this.flash(tr('Level {n}', { n: this.level }), 'info');
       this.ctx.sfx.levelUp();
     }
   }
@@ -166,7 +154,7 @@ export class NoteHunt extends ArcadeBase implements ModeController {
       else this.ctx.stage.keyboard.tint(m, RED_KEY[0], RED_KEY[1], RED_KEY[2], 0.8);
     }
     dt = this.step(dt, now);
-    this.time += dt;
+    this.rules(this.over ? 0 : dt, this.speed);
     if (!this.over) {
       this.spawnIn -= dt;
       if (this.spawnIn <= 0) {
@@ -177,19 +165,18 @@ export class NoteHunt extends ArcadeBase implements ModeController {
     const keep: Target[] = [];
     for (const t of this.targets) {
       if (!this.over) t.z += this.speed * dt;
-      t.group.position.set(t.x + Math.sin(this.time * 0.8 + t.born) * 0.3, t.y + Math.sin(this.time * 1.7 + t.born * 3) * 0.15, t.z);
-      t.group.scale.setScalar(farScale(t.z, SPAWN_Z, 0.85));
-      t.crystal.rotation.y += t.spin * dt;
-      t.crystal.rotation.x += dt * 0.6;
+      t.card.group.position.set(t.x, 0, t.z);
+      t.card.group.scale.setScalar(farScale(t.z, SPAWN_Z, 0.85));
       if (t.z > -0.8 && !this.over) {
-        this.ctx.stage.fx.explode(t.group.position, RED_KEY, 60, 0.6);
-        this.discard(t.group);
+        const at = t.card.centre(this.tmp2);
+        this.ctx.stage.fx.mark('circle', at.x, at.y, at.z, 4, PALETTE.red, 0.9);
+        this.discard(t.card.group);
         this.lives--;
         this.combo = 0;
         this.ctx.sfx.fail();
         this.ctx.stage.shake(0.6);
-        this.flash(`${this.tier === 'names' ? SHARP_NAMES[pc(t.midi)] : noteName(t.midi)} got through`, 'bad');
-        if (this.lives <= 0) this.gameOver(`${this.hits} notes · level ${this.level}`);
+        this.flash(tr('{note} got through', { note: this.tier === 'names' ? SHARP_NAMES[pc(t.midi)] : noteName(t.midi) }), 'bad');
+        if (this.lives <= 0) this.gameOver(`${tr('{n} notes', { n: this.hits })} · ${tr('Level {n}', { n: this.level })}`);
         continue;
       }
       if (this.tier === 'lanes' || this.tier === 'octaves') {
@@ -200,12 +187,10 @@ export class NoteHunt extends ArcadeBase implements ModeController {
     }
     this.targets = keep;
     for (const [m] of this.ctx.input.held) this.ctx.stage.highway.setLane(m, 1, 0.95, 0.85, 0.5);
-    this.hud(now);
+    this.hud(now, { tally: this.hits });
   }
 
   dispose(): void {
     this.disposeBase();
-    this.crystalGeo.dispose();
-    this.crystalEdges.dispose();
   }
 }

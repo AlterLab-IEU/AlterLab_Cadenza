@@ -1,5 +1,5 @@
 // Session Mode: jam with a band that follows you. Pick a key, a scale, a groove and your own instrument; the scale
-// is marked on the keys in red pencil (each key of it ringed with its name or degree, the tonic filled), what you
+// is marked on the keys in ink (each key of it ringed with its name or degree, the tonic filled), what you
 // play streams away down the highway, and the band listens: your left hand steers the chords, your touch sets how
 // hard they play, rests drop them to a breakdown, and a new key moves them with you. The tempo can be nudged while
 // you play; it changes at the next bar line.
@@ -21,6 +21,8 @@ import type { KeyMark } from '../stage/keyboard3d';
 import { LEAD_NAMES, type LeadId } from '../audio/live';
 import type { DrumVoice } from '../audio/band';
 import { BASS_NAMES, DEFAULT_VOICES, KEYS_NAMES, KIT_NAMES, type BandVoices } from '../audio/voices';
+import { TakeRecorder, type Take } from '../core/takes';
+import { pct, t as tr, tn } from '../core/i18n';
 import { makeCall, scoreAnswer, type AnswerScore, type CallNote } from './trade';
 
 export interface SessionConfig {
@@ -230,6 +232,9 @@ export class SessionController implements ModeController {
   bpm: number;
   private pendingBpm: number | null = null;
   private marks: MarkMode;
+  /** What you play and the chords under it, in beats from the start: a tempo change does not move them. */
+  private rec = new TakeRecorder();
+  private chordLog: [number, string][] = [];
   private scaleCache: { id: string; notes: ScaleNote[] } = { id: '', notes: [] };
 
   constructor(private ctx: GameCtx, private cfg: SessionConfig) {
@@ -248,12 +253,12 @@ export class SessionController implements ModeController {
       cfg.bass ? BASS_NAMES[v.bass] : null,
       cfg.pad ? KEYS_NAMES[v.keys] : null,
       cfg.pad && v.comp !== 'none' ? KEYS_NAMES[v.comp] : null,
-    ].filter(Boolean).join(' · ');
+    ].filter((x): x is string => !!x).map((x) => tr(x)).join(' · ');
     this.start = ctx.eng.now + 0.25;
     const s = settings.get();
-    // Urtext: notes played in the scale in ink, the key note rubricated in red, notes outside the scale in graphite.
-    // On the keys, the scale is the accent: red pencil; what you hold and the band's chord are blue pencil.
-    this.colors = { inScale: linRgb(s.rightColor, 1), out: linRgb(PALETTE.graphite, 1), root: linRgb(PALETTE.red, 1), chord: linRgb(PALETTE.blue, 1), scale: linRgb(PALETTE.red, 1) };
+    // On the keys the scale is ink, the tonic filled; what you hold and the band's chord are blue pencil. Red is kept
+    // for a mistake, and there are none in a jam: a key outside the scale is graphite.
+    this.colors = { inScale: linRgb(s.rightColor, 1), out: linRgb(PALETTE.graphite, 1), root: linRgb(PALETTE.ink, 1), chord: linRgb(PALETTE.blue, 1), scale: linRgb(PALETTE.ink, 1) };
     ctx.band.onHit = (part, when, v) => this.bandQueue.push({ at: when, part, v });
     ctx.stage.env.showBand(true);
     ctx.stage.setCameraMode('session');
@@ -279,7 +284,7 @@ export class SessionController implements ModeController {
       if (beatInBar === 0) {
         const d = this.brain.decideBar(at, this.beatSec * this.bpb, barIndex);
         if (d.keyChange) {
-          this.ctx.toast(`The band moves to ${d.keyChange.name}`);
+          this.ctx.toast(tr('The band moves to {key}', { key: d.keyChange.name }));
           this.ctx.sfx.levelUp();
         }
         if (!this.muted) {
@@ -307,6 +312,7 @@ export class SessionController implements ModeController {
         });
       }
       this.beatQueue.push({ at, bar: beatInBar === 0, beat: beatInBar, barIndex });
+      if (this.chordLog.at(-1)?.[1] !== chord.name) this.chordLog.push([idx, chord.name]);
       const shown = this.inKey(chord);
       if (shown !== this.lastChord) {
         this.lastChord = shown;
@@ -402,19 +408,50 @@ export class SessionController implements ModeController {
     if (this.cfg.trade && this.call && this.answer.length) this.finishAnswer();
     if (this.played === 0 || this.firstNoteAt === null) return null;
     const secs = Math.max(1, Math.round(this.lastNoteAt - this.firstNoteAt));
-    const time = secs >= 60 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : `${secs} s`;
-    const pct = Math.round((this.playedInScale / this.played) * 100);
-    const parts = [`Jammed ${time}`, `${this.played} note${this.played === 1 ? '' : 's'}, ${pct}% in the scale`];
+    const time = secs >= 60 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : tr('{n} s', { n: secs });
+    const parts = [tr('Jammed {time}', { time }), tn(this.played, '{n} note, {pct} in the scale', '{n} notes, {pct} in the scale', { pct: pct(this.playedInScale / this.played) })];
     const n = this.trades.length;
     if (n > 0) {
       const avg = Math.round(this.trades.reduce((a, t) => a + t.score, 0) / n);
-      parts.push(`${n} answer${n === 1 ? '' : 's'} traded, average ${avg} of 100`);
+      parts.push(tn(n, '{n} answer traded, average {avg} of 100', '{n} answers traded, average {avg} of 100', { avg }));
     }
     return parts.join(' · ');
   }
 
+  private beatAt(perf: number): number {
+    return (this.ctx.eng.heardAt(perf) - settings.get().calibrationMs / 1000 - this.start) / this.beatSec;
+  }
+
+  /** The jam so far, to hear back with the band. Null when there is too little of it. */
+  take(): Take | null {
+    if (this.played < 8) return null;
+    const beat = 60 / this.bpm;
+    const end = Math.ceil(this.nextBeat / this.bpb) * this.bpb;
+    const ev = this.rec.events(end);
+    const last = Math.min(end, Math.ceil((Math.max(...ev.notes.map(([b, d]) => b + d)) + 1) / this.bpb) * this.bpb);
+    const first = Math.max(0, Math.floor(Math.max(0, ev.notes[0][0]) / this.bpb) * this.bpb);
+    const at = Date.now();
+    const sec = (b: number) => Math.round((b - first) * beat * 1000) / 1000;
+    const chords = this.chordLog.map(([b, name], i): [number, number, string] => [b, (this.chordLog[i + 1]?.[0] ?? last) - b, name]).filter(([b, d]) => b + d > first && b < last);
+    return {
+      id: `take-${at.toString(36)}`, kind: 'session', songId: null, title: `${GROOVES[this.cfg.style].name}, ${scaleTonicName(this.brain.cfg.key, this.brain.cfg.scale)} ${SCALES[this.brain.cfg.scale].name}`,
+      hands: 'both', at, speed: 1, bpm: this.bpm, from: 0, to: sec(last), accuracy: null,
+      notes: ev.notes.map(([b, d, m, v]) => [Math.max(0, sec(b)), Math.round(d * beat * 1000) / 1000, m, v]),
+      pedal: ev.pedal.map(([d, u]) => [Math.max(0, sec(d)), sec(u)]),
+      band: {
+        beatsPerBar: this.bpb, style: this.cfg.style, voices: this.cfg.voices, key: keyForScale(this.brain.cfg.key, this.brain.cfg.scale).name,
+        chords: chords.map(([b, d, name]) => [Math.max(0, sec(b)), Math.round((Math.min(b + d, last) - Math.max(b, first)) * beat * 1000) / 1000, name]),
+      },
+    };
+  }
+
+  pedal(down: boolean, perf: number = performance.now()): void {
+    this.rec.pedal(down, this.beatAt(perf));
+  }
+
   noteOn(e: NoteEvent): void {
     this.played++;
+    this.rec.noteOn(e.midi, e.vel, this.beatAt(e.perf));
     const t = this.ctx.eng.heardAt(e.perf);
     this.firstNoteAt ??= t;
     this.lastNoteAt = t;
@@ -434,6 +471,7 @@ export class SessionController implements ModeController {
 
   noteOff(e: NoteEvent): void {
     this.brain.noteOff(e.midi);
+    this.rec.noteOff(e.midi, this.beatAt(e.perf));
     this.ribbon.release(e.midi, e.perf);
   }
 
@@ -541,17 +579,17 @@ export class SessionController implements ModeController {
     this.chordTrail = this.chordTrail.filter((c) => now - c.perf < TRAIL_MS);
     for (const c of this.chordTrail) {
       const z = -((now - c.perf) / 1000) * speed - 1;
-      stage.labels.push(c.name, 0, 3.4, z, 1.6, Math.max(0, 1 - (now - c.perf) / TRAIL_MS), c.you ? PALETTE.ink : PALETTE.red);
+      stage.labels.push(c.name, 0, 3.4, z, 1.6, Math.max(0, 1 - (now - c.perf) / TRAIL_MS), c.you ? PALETTE.blue : PALETTE.ink);
     }
 
-    // The scale lives on the keys and the lanes, in the accent: every key of it hatched in red pencil and ringed
+    // The scale lives on the keys and the lanes, in ink: every key of it lightly hatched and ringed
     // with its name or degree, the tonic filled. The band's chord is underlined in blue pencil (the safest places to
     // land) and washes its lanes blue; a key you hold is blue pencil in the scale and graphite outside it.
     const L = stage.layout;
     const set = this.brain.scalePcs;
     const rootPc = pc(this.brain.cfg.key);
     const tones = new Set(this.brain.chord.tones.map((t) => pc(t)));
-    const red = this.colors.scale;
+    const mark = this.colors.scale;
     const bl = this.colors.chord;
     const byPc = new Map(this.scaleNow().map((n) => [n.pc, n]));
     const marks: KeyMark[] = [];
@@ -561,8 +599,8 @@ export class SessionController implements ModeController {
       if (tones.has(p)) stage.highway.setLane(k.midi, bl[0], bl[1], bl[2], 0.1);
       if (!note) continue;
       const tonic = p === rootPc;
-      stage.highway.setLane(k.midi, red[0], red[1], red[2], tonic ? 0.16 : 0.07);
-      stage.keyboard.tint(k.midi, red[0], red[1], red[2], tonic ? (k.black ? 0.92 : 0.85) : k.black ? 0.75 : 0.55);
+      stage.highway.setLane(k.midi, mark[0], mark[1], mark[2], tonic ? 0.12 : 0.05);
+      stage.keyboard.tint(k.midi, mark[0], mark[1], mark[2], tonic ? 0.5 : 0.22);
       if (this.marks !== 'wash') marks.push({ midi: k.midi, text: this.marks === 'names' ? note.name : note.degree, style: tonic ? 'tonic' : 'scale', inChord: tones.has(p) });
     }
     stage.keyboard.setMarks(marks);

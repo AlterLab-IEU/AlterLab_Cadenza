@@ -1,20 +1,31 @@
-// Imported MIDI files persist in IndexedDB so the song list survives a reload.
+// Imported MIDI files and your takes persist in IndexedDB, so both survive a reload.
 
 const DB = 'cadenza';
 const STORE = 'midis';
+const TAKES = 'takes';
+
+/** How an imported file is read: which tracks each hand plays (none given: the reader's own choice), or where one track splits. */
+export interface HandChoice {
+  right: number[];
+  left: number[];
+  /** The lowest right-hand key when one track holds both hands. */
+  split?: number;
+}
 
 export interface StoredMidi {
   id: string;
   name: string;
   data: ArrayBuffer;
   added: number;
+  hands?: HandChoice;
 }
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
+    const req = indexedDB.open(DB, 2);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id' });
+      if (!req.result.objectStoreNames.contains(TAKES)) req.result.createObjectStore(TAKES, { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -87,3 +98,28 @@ export async function allMidis(): Promise<StoredMidi[]> {
     db.close();
   }
 }
+
+async function takesTx<T>(mode: IDBTransactionMode, ask: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await open();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(TAKES, mode);
+      const req = ask(tx.objectStore(TAKES));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onabort = () => reject(tx.error ?? new Error('take store aborted'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** The raw store of takes (see takes.ts, which knows what is in it). */
+export const takesDb = {
+  all: <T>(): Promise<T[]> => takesTx('readonly', (s) => s.getAll() as IDBRequest<T[]>),
+  put: async (take: { id: string }): Promise<void> => {
+    await takesTx('readwrite', (s) => s.put(take));
+  },
+  remove: async (id: string): Promise<void> => {
+    await takesTx('readwrite', (s) => s.delete(id) as IDBRequest<undefined>);
+  },
+};

@@ -2,6 +2,7 @@
 // longer and leave the five-note pentatonic for the major scale, then for any key. A wrong note costs a life and
 // the phrase plays again; three clean echoes in a row raise the level.
 
+import { t, tn } from '../../core/i18n';
 import type { GameCtx, ModeController } from '../../game/context';
 import type { NoteEvent } from '../../input/hub';
 import { ArcadeBase, READY_MS, arcadeHud } from './common';
@@ -62,7 +63,7 @@ export class Echo extends ArcadeBase implements ModeController {
 
   constructor(ctx: GameCtx) {
     super(ctx, 'echo', 3);
-    arcadeHud.set({ prompt: 'Listen, then play it back by ear', slots: null });
+    arcadeHud.set({ prompt: t('Listen, then play it back by ear'), slots: null });
     // the first phrase waits for the start card to go: it must be heard, not talked over
     this.phaseUntil = performance.now() + READY_MS + 300;
   }
@@ -74,7 +75,7 @@ export class Echo extends ArcadeBase implements ModeController {
     this.replay = this.phrase.length > 0;
     this.phase = 'pause';
     this.phaseUntil = Infinity;
-    arcadeHud.set({ prompt: 'Paused' });
+    arcadeHud.set({ prompt: t('Paused') });
   }
 
   protected onResume(): void {
@@ -101,7 +102,7 @@ export class Echo extends ArcadeBase implements ModeController {
       if (this.level <= 3) this.lit.push({ midi: m, until: performance.now() + (0.25 + i * b) * 1000, c: this.ink });
     });
     this.phaseUntil = performance.now() + (0.25 + this.phrase.length * b + 0.15) * 1000;
-    arcadeHud.set({ prompt: 'Listen', slots: { n: this.phrase.length, done: 0, wrong: false } });
+    arcadeHud.set({ prompt: t('Listen…'), slots: { n: this.phrase.length, done: 0, wrong: false } });
   }
 
   noteOn(e: NoteEvent): void {
@@ -126,9 +127,9 @@ export class Echo extends ArcadeBase implements ModeController {
           this.level++;
           this.streak = 0;
           const s = echoSpec(this.level);
-          this.flash(`Level ${this.level}`, 'good');
-          arcadeHud.set({ prompt: `${s.length} notes${this.level === 4 ? ', now the whole major scale' : this.level === 8 ? ', any key, a wider range' : ''}` });
-        } else this.flash('Echoed', 'good');
+          this.flash(t('Level {n}', { n: this.level }), 'good');
+          arcadeHud.set({ prompt: `${t('{n} notes', { n: s.length })}${this.level === 4 ? t(', now the whole major scale') : this.level === 8 ? t(', any key, a wider range') : ''}` });
+        } else this.flash(t('Echoed'), 'good');
         this.phase = 'pause';
         this.phaseUntil = performance.now() + 900;
       }
@@ -141,10 +142,10 @@ export class Echo extends ArcadeBase implements ModeController {
       this.lit.push({ midi: e.midi, until: performance.now() + 380, c: this.red });
       arcadeHud.set({ slots: { n: this.phrase.length, done: this.got, wrong: true } });
       if (this.lives <= 0) {
-        this.gameOver(`${this.echoes} phrase${this.echoes === 1 ? '' : 's'} echoed, up to ${this.phrase.length} notes long.`);
+        this.gameOver(tn(this.echoes, '{n} phrase echoed, up to {k} notes long.', '{n} phrases echoed, up to {k} notes long.', { k: this.phrase.length }));
         return;
       }
-      this.flash(`That was not it: listen again`, 'bad');
+      this.flash(t('That was not it: listen again'), 'bad');
       this.phase = 'pause';
       this.phaseUntil = performance.now() + 1000;
       this.replay = true;
@@ -167,7 +168,7 @@ export class Echo extends ArcadeBase implements ModeController {
       } else if (this.phase === 'listen') {
         this.phase = 'echo';
         this.phaseUntil = Infinity;
-        arcadeHud.set({ prompt: 'Your turn: play it back' });
+        arcadeHud.set({ prompt: t('Your turn: play it back') });
       }
     }
     this.ribbon.draw(stage, now, 9);

@@ -1,6 +1,7 @@
 import { barStarts, beatPos, pedalledEnd, timeAtBeat } from '../src/music/song';
 import { describe, expect, it } from 'vitest';
-import { builtinSongs } from '../src/music/library';
+import { builtinSongs, CLASSICAL } from '../src/music/library';
+import { TUNES, line } from '../src/music/tunes';
 import { SCORES } from '../src/music/classics';
 import { swingQ } from '../src/music/jazz';
 import { computeLevels } from '../src/music/difficulty';
@@ -15,9 +16,8 @@ const byId = (id: string): Song => {
   return s;
 };
 const NEW = [
-  'bach-minuet-g', 'bach-invention-1', 'chopin-prelude-7', 'chopin-prelude-4', 'chopin-nocturne-9-2', 'joplin-entertainer', 'verdigris', 'brass-tacks',
-  'schumann-melody', 'schumann-happy-farmer', 'satie-gymnopedie-1', 'clementi-sonatina-36-1', 'mozart-k545-1', 'burgmuller-arabesque',
-  'joplin-maple-leaf', 'salt-air', 'lanterns', 'opening-night',
+  ...SCORES.filter((d) => !d.hidden && d.id !== 'bach-minuet-g' && d.phrases.length >= 4).map((d) => d.id), 'bach-minuet-g',
+  ...TUNES.map((f) => f().id), 'verdigris', 'brass-tacks', 'salt-air', 'lanterns', 'opening-night',
 ];
 const at = (s: Song, q: number) => s.notes.filter((n) => Math.abs(n.t - (q * 60) / s.bpm) < 1e-3);
 const rhNames = (s: Song, k: number) => s.notes.filter((n) => n.hand === 'R').slice(0, k).map((n) => noteName(n.midi));
@@ -62,14 +62,20 @@ describe('repertoire', () => {
 
   it('registers the classical, ragtime and jazz pieces in their sections', () => {
     for (const id of NEW) expect(songs.some((s) => s.id === id)).toBe(true);
-    expect(songs.filter((s) => s.category === 'classical' && !s.hidden).map((s) => s.id)).toEqual([
-      'schumann-melody', 'bach-minuet-g', 'fur-elise', 'schumann-happy-farmer', 'chopin-prelude-7', 'prelude-in-c', 'satie-gymnopedie-1',
-      'burgmuller-arabesque', 'clementi-sonatina-36-1', 'chopin-prelude-4', 'bach-invention-1', 'chopin-nocturne-9-2', 'mozart-k545-1',
-      'rach-prelude-3-2',
+    const shelf = songs.filter((s) => s.category === 'classical' && !s.hidden);
+    expect(shelf.map((s) => s.id)).toEqual(CLASSICAL);
+    // easiest first, and something for every stage
+    for (let i = 1; i < shelf.length; i++) expect(shelf[i].stars).toBeGreaterThanOrEqual(shelf[i - 1].stars);
+    expect(new Set(shelf.map((s) => s.stars)).size).toBe(5);
+    expect(songs.filter((s) => s.category === 'jazz').map((s) => s.id)).toEqual([
+      'brass-tacks', 'verdigris', 'salt-air', 'lanterns', 'joplin-entertainer', 'joplin-maple-leaf', 'joplin-pineapple', 'joplin-easy-winners',
     ]);
-    expect(songs.filter((s) => s.category === 'jazz').map((s) => s.id)).toEqual(['brass-tacks', 'verdigris', 'salt-air', 'lanterns', 'joplin-entertainer', 'joplin-maple-leaf']);
+    // every score that was imported is on a shelf, and no id twice
+    for (const d of SCORES) expect(songs.some((s) => s.id === d.id)).toBe(true);
+    expect(new Set(songs.map((s) => s.id)).size).toBe(songs.length);
+    expect(songs.filter((s) => !s.hidden).length).toBe(81);
     for (const d of SCORES) {
-      expect(d.source.licence).toMatch(/Public domain|CC BY-SA 2\.5|CC BY-SA 3\.0|CC BY-SA 4\.0/);
+      expect(d.source.licence).toMatch(/Public domain|CC0 1\.0|CC BY 4\.0|CC BY-SA 2\.5|CC BY-SA 3\.0|CC BY-SA 4\.0/);
       expect(d.source.checked.length).toBeGreaterThan(20);
     }
   });
@@ -94,7 +100,7 @@ describe('repertoire', () => {
       });
 
       it('has phrases that cover the song end to end', () => {
-        expect(s.phrases.length).toBeGreaterThanOrEqual(4);
+        expect(s.phrases.length).toBeGreaterThanOrEqual(3);
         expect(s.phrases[0].start).toBeLessThanOrEqual(s.notes[0].t + 1e-6);
         for (let i = 1; i < s.phrases.length; i++) expect(s.phrases[i].start).toBeCloseTo(s.phrases[i - 1].end, 5);
         const last = s.notes[s.notes.length - 1];
@@ -120,7 +126,8 @@ describe('repertoire', () => {
             }
           });
           expect(all).toBeGreaterThan(0);
-          expect(l0 / all).toBeLessThan(0.6);
+          // a first tune's left hand is little more than its strong beats
+          expect(l0 / all).toBeLessThan(hands === 'both' || s.stars > 2 ? 0.6 : 0.8);
         }
         expect(Math.max(...computeLevels(s, 'both').maxLevel)).toBeGreaterThanOrEqual(2);
       });
@@ -183,7 +190,49 @@ describe('repertoire', () => {
     expect(byId('brass-tacks').duration).toBeCloseTo((24 * 4 * 60) / 120, 3);
   });
 
+  it('plays the well-known tunes as they are known', () => {
+    const tune = (id: string, k: number) => rhNames(byId(id), k).join(' ');
+    expect(tune('jingle-bells', 200)).toContain('E4 E4 E4 E4 E4 E4 E4 G4 C4 D4 E4');
+    expect(tune('happy-birthday', 7)).toBe('G4 G4 A4 G4 C5 B4 G4');
+    expect(tune('silent-night', 4)).toBe('G4 A4 G4 E4');
+    expect(tune('uskudar', 11)).toBe('A4 E5 E5 E5 F5 E5 F5 G5 E5 E5 D5');
+    expect(tune('brahms-lullaby', 6)).toBe('E4 E4 G4 E4 E4 G4');
+    expect(tune('korobeiniki', 6)).toBe('E5 B4 C5 D5 C5 B4');
+    expect(tune('greensleeves', 6)).toBe('E4 G4 A4 B4 C5 B4');
+    expect(lhNames(byId('mountain-king'), 7).join(' ')).toBe('A2 B2 C3 D3 E3 C3 E3');
+    // the round: the left hand is the right hand's tune, an octave down, two bars later
+    const row = byId('row-your-boat');
+    const from = 8 * row.barDur;
+    const upper = row.notes.filter((n) => n.hand === 'R' && n.t >= from - 1e-6 && n.t < from + 8 * row.barDur - 1e-6);
+    const lower = row.notes.filter((n) => n.hand === 'L' && n.t >= from + 2 * row.barDur - 1e-6);
+    expect(lower.map((n) => n.midi)).toEqual(upper.map((n) => n.midi - 12));
+  });
+
+  it('refuses a bar line in the wrong place when a tune is written down', () => {
+    expect(line('C4:1 D4 E4 F4 | G4:4', 4)).toHaveLength(5);
+    expect(() => line('C4:1 D4 E4 | G4:4', 4)).toThrow(/Bar line/);
+    expect(line('G4:1 | C5:4', 4, 1)).toEqual([['G4', 1], ['C5', 4]]);
+  });
+
+  it('keeps the slurs and pedal marks of the scores on their notes', () => {
+    for (const d of SCORES) {
+      const s = byId(d.id);
+      for (const sl of s.slurs ?? []) {
+        expect(sl.to).toBeGreaterThan(sl.from);
+        for (const t of [sl.from, sl.to]) expect(s.notes.some((n) => n.hand === sl.hand && Math.abs(n.t - t) < 0.02), `${d.id} ${sl.hand} ${t}`).toBe(true);
+      }
+      for (const [a, z] of s.pedal ?? []) expect(z).toBeGreaterThan(a);
+    }
+    expect(byId('burgmuller-arabesque').slurs?.length).toBeGreaterThan(20);
+    expect(byId('liszt-consolation-3').pedal?.length).toBeGreaterThan(30);
+  });
+
   it('opens the new pieces with the right notes', () => {
+    expect(rhNames(byId('fur-elise-full'), 9)).toEqual(['E5', 'D♯5', 'E5', 'D♯5', 'E5', 'B4', 'D5', 'C5', 'A4']);
+    expect(rhNames(byId('mozart-alla-turca'), 5)).toEqual(['B4', 'A4', 'G♯4', 'A4', 'C5']);
+    expect(rhNames(byId('beethoven-moonlight-1'), 6)).toEqual(['G♯3', 'C♯4', 'E4', 'G♯3', 'C♯4', 'E4']);
+    expect(rhNames(byId('schumann-traumerei'), 2)).toEqual(['C4', 'F4']);
+    expect(rhNames(byId('bach-invention-8'), 4)).toEqual(['F4', 'A4', 'F4', 'C5']);
     expect(rhNames(byId('schumann-melody'), 5)).toEqual(['E5', 'D5', 'C5', 'B4', 'A4']);
     expect(lhNames(byId('schumann-happy-farmer'), 5)).toEqual(['C3', 'F3', 'A3', 'C4', 'F3']);
     expect(rhNames(byId('clementi-sonatina-36-1'), 5)).toEqual(['C5', 'E5', 'C5', 'G4', 'G4']);

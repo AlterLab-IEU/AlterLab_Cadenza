@@ -1,12 +1,12 @@
-// Chord Siege: monoliths with chord symbols advance down the highway. Hold every chord tone (any inversion,
-// any octave, nothing extra) to shatter one before it reaches the keys.
+// Chord Siege: cards with chord symbols come down the page. Hold every chord tone (any inversion, any octave,
+// nothing extra) to tick one off before it reaches the keys.
 
-import * as THREE from 'three';
+import { t } from '../../core/i18n';
 import type { GameCtx, ModeController } from '../../game/context';
 import type { NoteEvent } from '../../input/hub';
 import { ArcadeBase, arcadeHud, farScale } from './common';
 import { chordSatisfied, parseChord, pc, type ChordSym } from '../../music/theory';
-import { canvasTexture, textCanvas } from '../../stage/labels';
+import { Card } from '../../stage/card';
 import { PALETTE } from '../../core/palette';
 import { linRgb, rng } from '../../core/math';
 
@@ -19,16 +19,13 @@ const WAVES: string[][] = [
 
 interface Slab {
   chord: ChordSym;
-  group: THREE.Group;
-  mat: THREE.MeshPhysicalMaterial;
+  card: Card;
   z: number;
   x: number;
   hurt: number;
 }
 
 const AMBER = linRgb(PALETTE.rightHand, 1.4);
-const RED = linRgb(PALETTE.red, 1);
-const RED_PENCIL = new THREE.Color(PALETTE.red);
 
 export class ChordSiege extends ArcadeBase implements ModeController {
   readonly kind = 'arcade';
@@ -36,15 +33,13 @@ export class ChordSiege extends ArcadeBase implements ModeController {
   private spawnIn = 0.8;
   private speed = 3.6;
   private destroyed = 0;
+  private side = 1;
   private rand = rng((Date.now() >> 3) & 0xffff);
-  private geo = new THREE.BoxGeometry(2.6, 3.6, 0.5);
-  private edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(2.62, 3.62, 0.52));
   private wrongAt = 0;
 
   constructor(ctx: GameCtx, private hints: boolean, private startWave: number) {
     super(ctx, 'chordsiege', 3);
-    this.shared.add(this.geo).add(this.edgeGeo);
-    arcadeHud.set({ prompt: hints ? 'Hints on: chord tones glow on the keys (half points)' : 'Hold all the chord tones together' });
+    arcadeHud.set({ prompt: t(hints ? 'Hints on: the chord’s keys are marked (half points)' : 'Hold all the notes of the chord together'), tally: 0 });
     this.level = startWave;
   }
 
@@ -58,22 +53,14 @@ export class ChordSiege extends ArcadeBase implements ModeController {
     const recent = WAVES[w - 1];
     const sym = this.rand() < 0.6 ? recent[Math.floor(this.rand() * recent.length)] : pool[Math.floor(this.rand() * pool.length)];
     const chord = parseChord(sym);
-    const group = new THREE.Group();
-    // A paper monolith with ink edges; damage shows as red pencil spreading over it.
-    const mat = new THREE.MeshPhysicalMaterial({ color: PALETTE.paperBright, roughness: 0.9, metalness: 0, emissive: new THREE.Color(0, 0, 0) });
-    group.add(new THREE.Mesh(this.geo, mat));
-    group.add(new THREE.LineSegments(this.edgeGeo, new THREE.LineBasicMaterial({ color: PALETTE.ink, toneMapped: false, fog: false })));
-    const c = textCanvas(chord.name, { px: 160, weight: 560, italic: true, color: PALETTE.ivory, glow: PALETTE.brass, glowBlur: 30 });
-    const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.2, (2.2 * c.height) / c.width),
-      new THREE.MeshBasicMaterial({ map: canvasTexture(c), transparent: true, depthWrite: false, toneMapped: false, fog: false }),
-    );
-    face.position.set(0, 0.5, 0.27);
-    group.add(face);
-    const x = (this.rand() - 0.5) * 8;
-    group.position.set(x, 1.9, -64);
-    this.ctx.stage.world.add(group);
-    this.slabs.push({ chord, group, mat, z: -64, x, hurt: 0 });
+    // A printed card with the chord's name and an open note head for each of its notes.
+    const card = new Card({ text: chord.name, heads: { n: chord.tones.length, done: 0 } }, 4, 0.5);
+    // left and right in turn, so the next card is never hidden behind the one in front
+    this.side = -this.side;
+    const x = this.side * (2.6 + this.rand() * 2.2);
+    card.group.position.set(x, 0, -64);
+    this.ctx.stage.world.add(card.group);
+    this.slabs.push({ chord, card, z: -64, x, hurt: 0 });
   }
 
   private check(perf: number): void {
@@ -98,17 +85,16 @@ export class ChordSiege extends ArcadeBase implements ModeController {
 
   private destroy(s: Slab): void {
     this.slabs = this.slabs.filter((x) => x !== s);
-    const p = s.group.position;
-    this.ctx.stage.fx.explode(p, AMBER, 160, 1.2);
-    this.ctx.stage.fx.ring(p.x, p.y, p.z, AMBER, 4, 0.6, false);
+    const p = s.card.centre(this.tmp2);
+    this.ctx.stage.fx.explode(p, AMBER, 60, 0.9);
+    this.ctx.stage.fx.mark('tick', p.x, p.y, p.z, 5, PALETTE.blue, 0.8);
     for (const m of this.ctx.input.held.keys()) {
       const from = this.tmp.set(this.ctx.stage.layout.x(m), 0.8, 0.2);
       this.ctx.stage.fx.beam(from, p, AMBER, 0.3);
     }
     this.ctx.sfx.shatter();
     this.ctx.stage.kick(0.6);
-    this.ctx.stage.shake(0.3);
-    this.discard(s.group);
+    this.discard(s.card.group);
     this.combo++;
     this.destroyed++;
     const early = Math.max(0, Math.min(1, -s.z / 60));
@@ -120,7 +106,7 @@ export class ChordSiege extends ArcadeBase implements ModeController {
     const w = this.wave();
     if (w !== this.level) {
       this.level = w;
-      this.flash(`Wave ${w}`, 'info');
+      this.flash(t('Wave {n}', { n: w }), 'info');
       this.ctx.sfx.levelUp();
     }
   }
@@ -133,6 +119,7 @@ export class ChordSiege extends ArcadeBase implements ModeController {
 
   update(dt: number, now: number): void {
     dt = this.step(dt, now);
+    this.rules(this.over ? 0 : dt, this.speed);
     if (!this.over) {
       this.spawnIn -= dt;
       const maxOnField = this.destroyed > 12 ? 2 : 1;
@@ -146,35 +133,36 @@ export class ChordSiege extends ArcadeBase implements ModeController {
     for (const s of this.slabs) {
       if (!this.over) s.z += this.speed * dt;
       s.hurt = Math.max(0, s.hurt - dt * 3);
-      s.group.position.set(s.x * Math.min(1, -s.z / 30), 1.9 + Math.sin(now / 600 + s.x) * 0.1, s.z);
-      s.group.rotation.y = Math.sin(now / 900 + s.x) * 0.08;
-      s.group.scale.setScalar(farScale(s.z, 64, 0.8));
-      s.mat.color.set(PALETTE.paperBright).lerp(RED_PENCIL, Math.min(1, s.hurt) * 0.6);
+      s.card.group.position.set(s.x * Math.min(1, -s.z / 30), 0, s.z);
+      s.card.group.scale.setScalar(farScale(s.z, 64, 0.8));
+      s.card.hurt(s.hurt);
       if (s.z > -1.2 && !this.over) {
-        this.ctx.stage.fx.explode(s.group.position, RED, 80, 0.8);
-        this.discard(s.group);
+        const at = s.card.centre(this.tmp2);
+        this.ctx.stage.fx.mark('circle', at.x, at.y, at.z, 5, PALETTE.red, 0.9);
+        this.discard(s.card.group);
         this.lives--;
         this.combo = 0;
         this.ctx.sfx.fail();
         this.ctx.stage.shake(0.8);
-        this.flash(`${s.chord.name} broke through`, 'bad');
-        if (this.lives <= 0) this.gameOver(`${this.destroyed} chords · wave ${this.level}`);
+        this.flash(t('{chord} got through', { chord: s.chord.name }), 'bad');
+        if (this.lives <= 0) this.gameOver(`${t('{n} chords', { n: this.destroyed })} · ${t('Wave {n}', { n: this.level })}`);
         continue;
       }
       keep.push(s);
     }
     this.slabs = keep;
+    // the front card fills in a note head for each of its notes that is down
+    const down = new Set([...this.ctx.input.held.keys()].map(pc));
+    if (front && keep.includes(front)) front.card.setHeads(front.chord.tones.filter((x) => down.has(x)).length);
     if (this.hints && front) {
       const L = this.ctx.stage.layout;
       for (const k of L.keys) if (front.chord.tones.includes(pc(k.midi)) && k.midi >= 48 && k.midi < 72) this.ctx.stage.keyboard.tint(k.midi, AMBER[0], AMBER[1], AMBER[2], 0.25);
     }
     for (const [m] of this.ctx.input.held) this.ctx.stage.highway.setLane(m, AMBER[0], AMBER[1], AMBER[2], 0.6);
-    this.hud(now, { prompt: front ? `Next: ${front.chord.name}` : arcadeHud.get().prompt });
+    this.hud(now, { tally: this.destroyed, prompt: front ? t('Next: {title}', { title: front.chord.name }) : arcadeHud.get().prompt });
   }
 
   dispose(): void {
     this.disposeBase();
-    this.geo.dispose();
-    this.edgeGeo.dispose();
   }
 }

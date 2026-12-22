@@ -11,11 +11,15 @@ import type { NoteEvent } from '../input/hub';
 import type { Hand, HandSel, Song } from '../music/song';
 import { barNumber, barStarts, chordAt, handOk, intensityAt, pedalledEnd } from '../music/song';
 import { computeLevels, type LevelMap } from '../music/difficulty';
-import { findMatch, levelChange, multiplier, POINTS, rate, WINDOW, type Rating } from '../game/judge';
+import { findMatch, holdNeeds, levelChange, multiplier, POINTS, rate, WINDOW, type Rating } from '../game/judge';
+import { pedalReport, type PedalReport } from '../game/pedal';
+import { TakeRecorder, type Take } from '../core/takes';
+import { pct, t, tn } from '../core/i18n';
 import { TUNING } from '../game/tuning';
 import { createStore } from '../core/store';
 import { settings, type ActionId } from '../core/settings';
 import { loadSong, saveSong, arcadeRecord } from '../core/progress';
+import { planDid } from '../core/plan';
 import { linRgb, lowerBound } from '../core/math';
 import { HIGHWAY_LEN, NOTE_STATE } from '../stage/highway';
 import { BLACK_TOP, WHITE_TOP } from '../stage/keyboard3d';
@@ -43,6 +47,10 @@ export interface LearnConfig {
   coach?: (pass: PassStats) => CoachMove;
   /** The loop belongs to Tandem (the hands-together trainer): its own card, ladder and way out. */
   tandem?: boolean;
+  /** Play only this stretch of song time (a take that covers part of a piece). */
+  span?: [number, number];
+  /** Played back from a results page or a list of takes: where to go when it ends, and whether it is your own playing. */
+  replay?: { back: { results: LearnResults; config: LearnConfig } | 'songs' | 'sessionSetup'; own: boolean };
 }
 
 /** One pass of a loop, as a coach sees it. Times are in seconds as played, whatever the speed. */
@@ -128,6 +136,12 @@ export interface LearnResults {
   counts: Record<Rating | 'miss', number>;
   /** Keys pressed that were no note of the piece at that moment. */
   wrong: number;
+  /** Long notes let go of too soon (each counted for half, except note by note, where it is only reported). */
+  short: number;
+  /** Your pedalling against the score's, when the score has any and you used the pedal or could have. */
+  pedal: PedalReport | null;
+  /** What you played, to hear back (not note by note, where the song waited for you). */
+  take: Take | null;
   /** False for a run that is practice only (note by note, or a looped stretch): no mastery, no bests from it. */
   counted: boolean;
   /** The share of full tempo the run was played at when it ended (1 at or above tempo). */
@@ -138,7 +152,7 @@ export interface LearnResults {
   weakest: number | null;
   scaleRun?: { bestBpm: number; record: boolean };
   /** Per-note outcome for the review page: 1 hit, 2 miss, 0 not yours this run. */
-  review: { bars: number[]; missesByBar: number[]; phraseOfBar: number[]; touch: { asked: number | null; played: number }[]; dynamics: boolean; touchScore: number | null; evenness: number | null };
+  review: { bars: number[]; missesByBar: number[]; shortByBar: number[]; phraseOfBar: number[]; touch: { asked: number | null; played: number }[]; dynamics: boolean; touchScore: number | null; evenness: number | null };
 }
 
 export const learnHud = createStore<LearnHud>({
@@ -179,6 +193,17 @@ export class LearnController implements ModeController {
   private rat: Uint8Array;
   /** How far from its time each note was hit, in song seconds (late is positive). */
   private dlt: Float32Array;
+  /** How long each note has to be held (0: not judged), which of them were let go early, and the ones still down. */
+  private need: Float32Array;
+  private short: Uint8Array;
+  private open: number[] = [];
+  private shorts = 0;
+  private passShort = 0;
+  private pShort: Int32Array;
+  private rec = new TakeRecorder();
+  /** A loop's last full pass (the recorder starts over with each one). */
+  private lastPass: Pick<Take, 'notes' | 'pedal'> | null = null;
+  private lastPassAcc = 0;
   /** The wrong keys of this pass and when they were struck. */
   private passKeys: { midi: number; s: number }[] = [];
   private wrongs = 0;
@@ -215,6 +240,7 @@ export class LearnController implements ModeController {
   private bandQueue: { at: number; part: 'drums' | 'bass' | 'pad'; v: number }[] = [];
   private timer: number;
   private playStart = 0;
+  private playEnd = 0;
   private countInUntil = 0;
   private lastChord: string | null = null;
   private loopStart = 0;
@@ -248,6 +274,8 @@ export class LearnController implements ModeController {
     return st === S.hit ? 'hit' : st === S.miss ? 'miss' : st === S.ghost ? 'ghost' : st === S.auto ? 'auto' : 'pending';
   };
 
+  private stripShort = (i: number): boolean => this.short[i] === 1;
+
   constructor(private ctx: GameCtx, private cfg: LearnConfig, private onFinish: (r: LearnResults) => void) {
     this.song = cfg.song;
     this.notes = this.song.notes;
@@ -269,6 +297,10 @@ export class LearnController implements ModeController {
     this.pts = new Float32Array(n);
     this.rat = new Uint8Array(n);
     this.dlt = new Float32Array(n);
+    const judged = settings.get().judgeLength && !cfg.tandem && !cfg.scaleRun && cfg.mode !== 'listen';
+    this.need = judged ? holdNeeds(this.notes) : new Float32Array(n);
+    this.short = new Uint8Array(n);
+    this.pShort = new Int32Array(np);
     const prog = loadSong(this.song.id, cfg.hands);
     for (const [g, l] of Object.entries(prog.levels)) this.groupLevel.set(g, l);
     this.cells = this.song.phrases.map((p) => ({
@@ -281,7 +313,8 @@ export class LearnController implements ModeController {
     this.loopStart = cfg.loop ? this.song.phrases[cfg.loop.from].start : 0;
     this.loopEnd = cfg.loop ? this.song.phrases[cfg.loop.to].end : this.song.duration;
     const firstNote = this.notes.length ? this.notes[0].t : 0;
-    this.playStart = cfg.loop ? this.loopStart : Math.min(0, firstNote);
+    this.playStart = cfg.loop ? this.loopStart : cfg.span ? cfg.span[0] : Math.min(0, firstNote);
+    this.playEnd = cfg.span ? cfg.span[1] : this.song.duration;
     const preroll = this.preroll();
     const num = this.song.meter.num;
     const neg: { t: number; bar: boolean }[] = [];
@@ -296,9 +329,9 @@ export class LearnController implements ModeController {
     ctx.stage.setCameraMode('highway');
     learnHud.set({
       active: true,
-      title: this.song.title,
-      subtitle: this.song.composer,
-      section: this.song.phrases[cfg.loop?.from ?? 0].name,
+      title: t(this.song.title),
+      subtitle: cfg.replay?.own ? t('Your take') : t(this.song.composer),
+      section: t(this.song.phrases[cfg.loop?.from ?? 0].name),
       score: 0, streak: 0, bestStreak: 0, mult: 1, acc: 1, progress: this.loopStart / this.song.duration,
       speed: this.speed, mode: cfg.mode, hands: cfg.hands, phrases: this.cells.map((c) => ({ ...c })), current: cfg.loop?.from ?? 0,
       banner: null, countdown: null, paused: false, waiting: false,
@@ -307,6 +340,11 @@ export class LearnController implements ModeController {
     });
     this.timer = window.setInterval(() => this.schedule(), 25);
     this.begin(this.playStart - preroll, this.playStart);
+  }
+
+  /** A take is heard at your own volume; notes the piano plays for you at the assist's. */
+  private get bus(): 'player' | 'assist' {
+    return this.cfg.replay ? 'player' : 'assist';
   }
 
   private get win(): number {
@@ -425,7 +463,7 @@ export class LearnController implements ModeController {
         this.sched[i] = 1;
         // the piece's own pedalling: a note under the pedal rings until the pedal comes up
         const end = pedalledEnd(this.song, n.t + n.dur * 1.03);
-        this.ctx.piano.noteOn(n.sound ?? n.midi, Math.round(n.vel * assistVel), 'assist', this.ctxAtSong(n.t), (end - n.t) / this.speed);
+        this.ctx.piano.noteOn(n.sound ?? n.midi, this.cfg.replay ? n.vel : Math.round(n.vel * assistVel), this.bus, this.ctxAtSong(n.t), (end - n.t) / this.speed);
       }
     }
     const metro = this.cfg.metronome && this.cfg.mode !== 'listen';
@@ -490,6 +528,7 @@ export class LearnController implements ModeController {
     if (!this.running || this.paused || this.finished || this.cfg.mode === 'listen') return;
     const calib = settings.get().calibrationMs / 1000;
     const s = this.songHeard(e.perf) - calib;
+    if (s >= this.countInUntil - 0.15) this.rec.noteOn(e.midi, e.vel, s);
     let i: number;
     const mine = (k: number) => this.st[k] === S.pending && this.inSpan(k);
     if (this.cfg.mode === 'wait') {
@@ -540,13 +579,52 @@ export class LearnController implements ModeController {
   }
 
   noteOff(e: NoteEvent): void {
+    const s = this.songHeard(e.perf) - settings.get().calibrationMs / 1000;
+    if (this.running && !this.paused) this.rec.noteOff(e.midi, s);
     if (this.ctx.input.status.get().sustain) return;
     this.holding = this.holding.filter((i) => this.notes[i].midi !== e.midi);
+    this.letGo((midi) => midi === e.midi, s);
   }
 
-  pedal(down: boolean): void {
+  pedal(down: boolean, perf: number = performance.now()): void {
+    const s = this.songHeard(perf) - settings.get().calibrationMs / 1000;
+    if (this.running && !this.paused && s >= this.countInUntil - 0.6) this.rec.pedal(down, s);
     if (down) return;
-    this.holding = this.holding.filter((i) => this.ctx.input.held.has(this.notes[i].midi));
+    const held = this.ctx.input.held;
+    this.holding = this.holding.filter((i) => held.has(this.notes[i].midi));
+    this.letGo((midi) => !held.has(midi), s);
+  }
+
+  /** Keys came up (and no pedal holds them): a long note that had not had its length yet is marked short. */
+  private letGo(gone: (midi: number) => boolean, s: number): void {
+    if (!this.running || this.paused || this.finished || !this.open.length) return;
+    const keep: number[] = [];
+    for (const i of this.open) {
+      const n = this.notes[i];
+      if (!gone(n.midi)) {
+        keep.push(i);
+        continue;
+      }
+      // while the song waits its clock stands still: the note has been held as long as it could be
+      if (this.holdAt !== null || s >= n.t + this.need[i]) continue;
+      this.short[i] = 1;
+      this.shorts++;
+      this.passShort++;
+      this.pShort[n.phrase]++;
+      if (this.cfg.mode !== 'wait') {
+        const back = this.pts[i] * (1 - TUNING.hold.credit);
+        this.score -= back;
+        this.pts[i] -= back;
+      }
+      const L = this.ctx.stage.layout;
+      this.ctx.popup(t('let go early'), this.tmp.set(L.x(n.midi), (isBlack(n.midi) ? BLACK_TOP : WHITE_TOP) + 1.4, 0.2), 'short');
+    }
+    this.open = keep;
+  }
+
+  /** Hits, with a long note cut short counted for its share (all of it in note by note, which has no clock). */
+  private earned(hits: number, short: number): number {
+    return this.cfg.mode === 'wait' ? hits : hits - short * (1 - TUNING.hold.credit);
   }
 
   private hit(i: number, delta: number): void {
@@ -565,6 +643,7 @@ export class LearnController implements ModeController {
     this.pHits[n.phrase]++;
     this.passHits++;
     if (n.dur / this.speed > TUNING.sustainMin) this.holding.push(i);
+    if (this.need[i] > 0) this.open.push(i);
     const c = this.colors[n.hand];
     const L = this.ctx.stage.layout;
     const y = isBlack(n.midi) ? BLACK_TOP : WHITE_TOP;
@@ -572,8 +651,8 @@ export class LearnController implements ModeController {
     // A clean note gets a blue tick over the key; a good-but-loose one a short graphite dash.
     if (r === 'good') this.ctx.stage.fx.mark('dash', L.x(n.midi), y + 0.9, -0.2, 0.6, PALETTE.graphite, 0.6);
     else this.ctx.stage.fx.mark('tick', L.x(n.midi), y + 1.05, -0.2, r === 'perfect' ? 1.25 : 1.0, PALETTE.blue, 0.75);
-    const tag = r === 'perfect' ? 'PERFECT' : r === 'great' ? 'GREAT' : 'GOOD';
-    const timing = this.cfg.mode === 'wait' || r === 'perfect' ? '' : delta < 0 ? ' · early' : ' · late';
+    const tag = t(r === 'perfect' ? 'perfect' : r === 'great' ? 'great' : 'good');
+    const timing = this.cfg.mode === 'wait' || r === 'perfect' ? '' : ` · ${t(delta < 0 ? 'early' : 'late')}`;
     this.ctx.popup(tag + timing, this.tmp.set(L.x(n.midi), y + 1.4, 0.2), r);
     // chord completion bonus
     const cluster: number[] = [];
@@ -589,7 +668,7 @@ export class LearnController implements ModeController {
       this.ctx.stage.kick(0.25);
     }
     if (this.streak > 0 && this.streak % 50 === 0) {
-      this.banner(`${this.streak} streak`, 'Keep it going', 'info');
+      this.banner(t('{n} in a row', { n: this.streak }), t('Keep it going'), 'info');
       this.ctx.stage.kick(0.5);
     }
   }
@@ -632,7 +711,8 @@ export class LearnController implements ModeController {
     this.running = false;
     this.paused = true;
     this.ctx.band.stopAll();
-    this.ctx.piano.allOff('assist');
+    this.ctx.piano.allOff(this.bus);
+    this.open = [];
     learnHud.set({ paused: true, waiting: false });
   }
 
@@ -663,7 +743,7 @@ export class LearnController implements ModeController {
   private seek(p: number, rollback = false): void {
     const ph = this.song.phrases[p];
     this.ctx.band.stopAll();
-    this.ctx.piano.allOff('assist');
+    this.ctx.piano.allOff(this.bus);
     for (let i = 0; i < this.notes.length; i++) {
       if (this.notes[i].t >= ph.start - 1e-3) {
         if (rollback) {
@@ -675,7 +755,12 @@ export class LearnController implements ModeController {
           else if (r === RAT.miss) this.counts.miss--;
           if (r === RAT.miss) this.passMiss--;
           else if (r !== RAT.none) this.passHits--;
+          if (this.short[i]) {
+            this.shorts--;
+            this.passShort--;
+          }
         }
+        this.short[i] = 0;
         this.pts[i] = 0;
         this.rat[i] = RAT.none;
         this.st[i] = S.unlocked;
@@ -694,6 +779,7 @@ export class LearnController implements ModeController {
         this.pHits[q.index] = 0;
         this.pMiss[q.index] = 0;
         this.pWrong[q.index] = 0;
+        this.pShort[q.index] = 0;
       }
     }
     if (rollback) {
@@ -705,6 +791,8 @@ export class LearnController implements ModeController {
       this.passWrong = Math.max(0, this.passWrong);
     }
     this.holding = [];
+    this.open = [];
+    this.rec.rewind(ph.start - 0.15);
     learnHud.set({ paused: false });
     this.begin(ph.start - this.preroll(), ph.start);
   }
@@ -729,11 +817,12 @@ export class LearnController implements ModeController {
     const hits = this.pHits[p];
     const total = hits + this.pMiss[p] + this.pWrong[p];
     if (total === 0) return;
-    const acc = hits / total;
+    const credit = this.earned(hits, this.pShort[p]);
+    const acc = credit / total;
     const cell = this.cells[p];
     cell.acc = acc;
     // Mastery is the piece played in time: nothing from a loop or from note by note, and a slower run counts for less.
-    if (!this.cfg.loop && this.cfg.mode !== 'wait') this.masteryHits += hits * this.tempo;
+    if (!this.cfg.loop && this.cfg.mode !== 'wait') this.masteryHits += credit * this.tempo;
     const adaptive = this.cfg.mode === 'dd' && (!this.cfg.loop || this.cfg.levelUpInLoop);
     if (!adaptive) {
       cell.mark = acc >= 0.95 ? 'clean' : 'none';
@@ -753,16 +842,16 @@ export class LearnController implements ModeController {
     if (ch > 0) {
       cell.mark = 'up';
       this.levelUps++;
-      this.banner('Level up', `${this.song.phrases[p].name} · ${level + 1} of ${max}`, 'up');
+      this.banner(t('Level up'), `${t(this.song.phrases[p].name)} · ${t('{a} of {b}', { a: level + 1, b: max })}`, 'up');
       this.ctx.sfx.levelUp();
       this.ctx.stage.kick(0.7);
     } else if (ch < 0) {
       cell.mark = 'down';
-      this.banner('Easing off', `${this.song.phrases[p].name} drops to level ${level - 1}`, 'down');
+      this.banner(t('Easing off'), t('{phrase} drops to level {n}', { phrase: t(this.song.phrases[p].name), n: level - 1 }), 'down');
       this.ctx.sfx.levelDown();
     } else if (acc >= 0.99 && level === max && max > 0) {
       cell.mark = 'clean';
-      this.banner('Phrase mastered', this.song.phrases[p].name, 'clean');
+      this.banner(t('Phrase mastered'), t(this.song.phrases[p].name), 'clean');
     } else cell.mark = 'none';
   }
 
@@ -776,7 +865,9 @@ export class LearnController implements ModeController {
 
   private endLoopPass(): void {
     const tried = this.passHits + this.passMiss + this.passWrong;
-    const acc = tried > 0 ? this.passHits / tried : 0;
+    const acc = tried > 0 ? this.earned(this.passHits, this.passShort) / tried : 0;
+    this.lastPass = this.rec.events(this.loopEnd);
+    this.lastPassAcc = acc;
     const L = this.cfg.loop;
     if (!L) return;
     if (this.cfg.coach) {
@@ -796,6 +887,7 @@ export class LearnController implements ModeController {
       this.passHits = 0;
       this.passMiss = 0;
       this.passWrong = 0;
+      this.passShort = 0;
       this.passKeys = [];
       learnHud.set({
         loop: { pass: this.pass, from: next.from, to: next.to, lastAcc: acc }, speed: this.speed, bpm: Math.round(this.song.bpm * this.speed),
@@ -809,32 +901,33 @@ export class LearnController implements ModeController {
       if (acc >= 0.85) {
         this.cleanPasses++;
         if (this.cleanPasses >= need) {
-          this.banner('Got it', `${need} clean pass${need > 1 ? 'es' : ''}`, 'clean');
+          this.banner(t('Got it'), tn(need, '{n} clean pass', '{n} clean passes'), 'clean');
           this.ctx.sfx.levelUp();
           this.finish();
           return;
         }
-        this.banner(`Clean pass ${this.cleanPasses} of ${need}`, `${Math.round(acc * 100)}%. Once more.`, 'up');
-      } else this.banner('Again', `${Math.round(acc * 100)}%. Take it slower; every note waits for you.`, 'info');
+        this.banner(t('Clean pass {a} of {b}', { a: this.cleanPasses, b: need }), t('{pct}. Once more.', { pct: pct(acc) }), 'up');
+      } else this.banner(t('Again'), t('{pct}. Take it slower; every note waits for you.', { pct: pct(acc) }), 'info');
     } else if (this.cfg.scaleRun) {
       if (acc >= 0.9) {
         this.bestRunBpm = Math.max(this.bestRunBpm, Math.round(this.song.bpm * this.speed));
         this.speed = Math.min(2.4, this.speed * 1.06);
-        this.banner(`${Math.round(this.song.bpm * this.speed)} BPM`, `Clean run at ${Math.round(acc * 100)}%. Faster.`, 'up');
+        this.banner(`${Math.round(this.song.bpm * this.speed)} BPM`, t('Clean run at {pct}. Faster.', { pct: pct(acc) }), 'up');
         this.ctx.sfx.levelUp();
       } else if (acc < 0.6) {
         this.speed = Math.max(0.5, this.speed * 0.95);
-        this.banner(`${Math.round(this.song.bpm * this.speed)} BPM`, 'Easing the tempo', 'down');
-      } else this.banner('Again', `${Math.round(acc * 100)}%. Even it out.`, 'info');
+        this.banner(`${Math.round(this.song.bpm * this.speed)} BPM`, t('Easing the tempo'), 'down');
+      } else this.banner(t('Again'), t('{pct}. Even it out.', { pct: pct(acc) }), 'info');
     } else if (this.cfg.accelerator && acc >= TUNING.accelerator.pass && this.speed < 1) {
       this.speed = Math.min(1, this.speed + TUNING.accelerator.step);
-      this.banner(`Speed ${Math.round(this.speed * 100)}%`, `Clean pass at ${Math.round(acc * 100)}%`, 'up');
+      this.banner(t('Speed {pct}', { pct: pct(this.speed) }), t('Clean pass at {pct}', { pct: pct(acc) }), 'up');
       this.ctx.sfx.levelUp();
     }
     this.pass++;
     this.passHits = 0;
     this.passMiss = 0;
     this.passWrong = 0;
+    this.passShort = 0;
     this.passKeys = [];
     learnHud.set({ loop: { pass: this.pass, from: L.from, to: L.to, lastAcc: acc }, speed: this.speed, bpm: Math.round(this.song.bpm * this.speed) });
     this.seek(L.from);
@@ -907,7 +1000,7 @@ export class LearnController implements ModeController {
     this.running = false;
     const hits = this.counts.perfect + this.counts.great + this.counts.good;
     const total = hits + this.counts.miss + this.wrongs;
-    const accuracy = total ? hits / total : 0;
+    const accuracy = total ? this.earned(hits, this.shorts) / total : 0;
     const full = this.levels.fullCount.reduce((a, b) => a + (b || 0), 0);
     const mastery = full ? Math.min(1, this.masteryHits / full) : 0;
     const prog = loadSong(this.song.id, this.cfg.hands);
@@ -933,8 +1026,12 @@ export class LearnController implements ModeController {
         prog.bestAccuracy = Math.max(prog.bestAccuracy, accuracy);
         prog.levels = Object.fromEntries(this.groupLevel);
       }
-      if (!partial && weakest !== null) prog.weakest = weakest;
+      if (!partial && weakest !== null) {
+        prog.weakest = weakest;
+        prog.weakestAcc = weakAcc;
+      }
       saveSong(this.song.id, this.cfg.hands, prog);
+      planDid({ kind: 'song', id: this.song.id, ...(this.cfg.loop ? { phrases: [this.cfg.loop.from, this.cfg.loop.to] as [number, number] } : {}) });
     }
     this.ctx.sfx.fanfare();
     this.onFinish({
@@ -948,6 +1045,9 @@ export class LearnController implements ModeController {
       bestStreak: this.bestStreak,
       counts: { ...this.counts },
       wrong: this.wrongs,
+      short: this.shorts,
+      pedal: this.pedalling(),
+      take: this.take(accuracy),
       counted,
       tempo: this.tempo,
       phrases: this.cells.map((c) => ({ ...c })),
@@ -958,10 +1058,37 @@ export class LearnController implements ModeController {
     });
   }
 
+  /** Your pedal against the score's: nothing to say when the score has no pedalling, or in note by note. */
+  private pedalling(): PedalReport | null {
+    if (!this.song.pedal?.length || this.cfg.mode === 'wait' || this.cfg.mode === 'listen') return null;
+    const rep = pedalReport(this.song.pedal, this.rec.pedalEvents, this.loopStart, this.loopEnd, this.speed);
+    return rep.asked ? rep : null;
+  }
+
+  /** The run so far, or a loop's last pass. */
+  currentTake(): Take | null {
+    const hits = this.counts.perfect + this.counts.great + this.counts.good;
+    const total = hits + this.counts.miss + this.wrongs;
+    return this.take(this.cfg.loop ? this.lastPassAcc : total ? this.earned(hits, this.shorts) / total : 0);
+  }
+
+  /** What was played, for hearing back. */
+  private take(accuracy: number): Take | null {
+    if (this.cfg.mode === 'wait' || this.cfg.mode === 'listen' || this.cfg.tandem || this.cfg.scaleRun) return null;
+    const ev = this.cfg.loop && this.lastPass && !this.finished ? this.lastPass : this.rec.events(this.loopEnd);
+    if (ev.notes.length < 4) return null;
+    const at = Date.now();
+    return {
+      id: `take-${at.toString(36)}`, kind: 'song', songId: this.song.id, title: this.song.title, hands: this.cfg.hands, at, speed: this.speed, bpm: this.song.bpm,
+      from: this.loopStart, to: this.loopEnd, accuracy, notes: ev.notes, pedal: ev.pedal,
+    };
+  }
+
   /** What the review page needs: marks per bar (misses and wrong keys), and the touch of every note you played against the one asked for. */
   private review(): LearnResults['review'] {
     const bars = this.bars.length ? this.bars : [0];
     const missesByBar = new Array<number>(bars.length).fill(0);
+    const shortByBar = new Array<number>(bars.length).fill(0);
     const phraseOfBar = bars.map((t) => {
       const p = this.song.phrases.find((q) => t >= q.start - 1e-3 && t < q.end - 1e-3);
       return p ? p.index : -1;
@@ -972,7 +1099,8 @@ export class LearnController implements ModeController {
     const playedR: number[] = [];
     for (let i = 0; i < this.notes.length; i++) {
       const n = this.notes[i];
-      if (this.st[i] === S.miss) missesByBar[Math.max(0, lowerBound(bars, n.t + 1e-3, (t) => t) - 1)]++;
+      if (this.st[i] === S.miss) missesByBar[Math.max(0, lowerBound(bars, n.t + 1e-3, (x) => x) - 1)]++;
+      if (this.short[i]) shortByBar[Math.max(0, lowerBound(bars, n.t + 1e-3, (x) => x) - 1)]++;
       if (this.played[i]) {
         touch.push({ asked: this.dyn ? n.vel : null, played: this.played[i] });
         if (n.hand === 'R') playedR.push(this.played[i]);
@@ -987,6 +1115,7 @@ export class LearnController implements ModeController {
     return {
       bars,
       missesByBar,
+      shortByBar,
       phraseOfBar,
       touch: touch.slice(-400),
       dynamics: this.dyn,
@@ -1083,6 +1212,7 @@ export class LearnController implements ModeController {
         if (this.emberAt <= 0) this.emberAt = 0.035;
         this.holding = keep;
       }
+      if (this.open.length) this.open = this.open.filter((i) => s < this.notes[i].t + this.need[i]);
 
       // phrase evaluation
       for (const p of this.song.phrases) {
@@ -1092,7 +1222,7 @@ export class LearnController implements ModeController {
 
       // loop and end
       if (this.cfg.loop && judged >= this.loopEnd + WINDOW.good * this.win + 0.08) this.endLoopPass();
-      else if (!this.cfg.loop && s > this.song.duration + 1.2) this.finish();
+      else if (!this.cfg.loop && s > this.playEnd + 1.2) this.finish();
     }
 
     this.draw(s, now);
@@ -1181,6 +1311,8 @@ export class LearnController implements ModeController {
           stage.highway.pushNote(x, w, 0, zb, y, 0.2, c[0] * k, c[1] * k, c[2] * k, NOTE_STATE.held, 1, n.hand === 'L' ? 1 : 0, false);
           stage.highway.setLane(n.midi, BLUE[0], BLUE[1], BLUE[2], 1);
         }
+        // let go too soon: what was left of the note runs on in red
+        if (this.short[i] && end > s) stage.highway.pushNote(x, w, 0, -(end - s) * v, y, 0.18, c[0], c[1], c[2], NOTE_STATE.missed, 0.85, 1);
         if (this.ctx.input.held.has(n.midi) && s < end + 0.1) stage.keyboard.tint(n.midi, c[0], c[1], c[2], 1);
       } else if (st === S.miss) {
         // A miss turns red at the hit line and runs into it, fading; it never travels on under the keys.
@@ -1238,7 +1370,8 @@ export class LearnController implements ModeController {
       if (u < s + look * 0.9) stage.marks.push(PEDAL_UP, x, 0.45, -(u - s) * v, 1.2, Math.min(1, (look * v * 0.9 - (u - s) * v) / 10));
     }
 
-    // chord symbols ride above their chords
+    // chord symbols ride above their chords where a player reads by them: over a band, from a chart, or with the staff off
+    const symbols = !!this.song.backing || !!this.song.chart || !settings.get().staff;
     const labels = this.song.chordLabels;
     this.chordIdx = lowerBound(labels, s - 0.5, (l) => l.t);
     let shown = 0;
@@ -1254,7 +1387,7 @@ export class LearnController implements ModeController {
       const z = -(lab.t - s) * v;
       if (z > 0.5) continue;
       const fade = Math.min(1, (look * v * 0.8 + z) / 8);
-      stage.labels.push(lab.name, sx / ids.length, 2.0, z, 1.0, fade);
+      if (symbols) stage.labels.push(lab.name, sx / ids.length, 2.0, z, 1.0, fade);
       if (current === null && lab.t >= s - 0.3) current = lab.name;
       shown++;
     }
@@ -1266,7 +1399,7 @@ export class LearnController implements ModeController {
     }
     stage.setEnergy(Math.min(1, this.streak / 40));
     if (scoreStrip.attached && settings.get().staff) {
-      scoreStrip.draw({ song: this.song, s, state: this.stripState, fingers: showFingers ? this.fingers : null, dynamics: this.dynMarks });
+      scoreStrip.draw({ song: this.song, s, state: this.stripState, short: this.stripShort, fingers: showFingers ? this.fingers : null, dynamics: this.dynMarks });
     }
     if (current !== this.lastChord) {
       this.lastChord = current;
@@ -1286,10 +1419,10 @@ export class LearnController implements ModeController {
       streak: this.streak,
       bestStreak: this.bestStreak,
       mult: multiplier(this.streak),
-      acc: total ? hits / total : 1,
+      acc: total ? this.earned(hits, this.shorts) / total : 1,
       progress: Math.max(this.loopStart, Math.min(this.loopEnd, s)) / this.song.duration,
       current: cur,
-      section: this.song.phrases[cur]?.name ?? '',
+      section: t(this.song.phrases[cur]?.name ?? ''),
       phrases: this.cells.map((c) => ({ ...c })),
       countdown,
     });
@@ -1302,13 +1435,17 @@ export class LearnController implements ModeController {
       const prog = loadSong(this.song.id, this.cfg.hands);
       prog.plays++;
       prog.lastPlayed = Date.now();
+      // the weak phrase, looped until it is clean at tempo, is no longer the one to mend
+      const L = this.cfg.loop;
+      if (prog.weakest !== undefined && L.from <= prog.weakest && L.to >= prog.weakest && this.lastPassAcc >= 0.95 && this.speed >= 0.99) prog.weakestAcc = this.lastPassAcc;
       saveSong(this.song.id, this.cfg.hands, prog);
+      planDid({ kind: 'song', id: this.song.id, phrases: [L.from, L.to] });
     }
     this.running = false;
     this.finished = true;
     this.ctx.band.stopAll();
     this.ctx.band.onHit = null;
-    this.ctx.piano.allOff('assist');
+    this.ctx.piano.allOff(this.bus);
     this.ctx.stage.env.showBand(false);
     learnHud.set({ active: false, paused: false, banner: null, countdown: null, waiting: false });
   }

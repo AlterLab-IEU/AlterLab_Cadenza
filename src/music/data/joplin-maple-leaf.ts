@@ -14,6 +14,7 @@ const data: ScoreData = {
   meter: {"num": 2, "den": 4},
   keyName: "A-flat major",
   source: {"name": "Mutopia Project: maple", "typesetter": "Chris Sawer", "edition": "Original edition, 1899", "licence": "Public domain", "checked": "Not cross-checked against a second encoding.", "fixes": []},
+  slurs: [["R", 16.25, 16.75], ["R", 17.25, 17.75], ["L", 14.25, 14.75], ["L", 15.25, 15.75]],
   phrases: [
     ["A strain", "g0", 0.0, 9.5],
     ["A strain, continued", "g1", 9.5, 17.5],

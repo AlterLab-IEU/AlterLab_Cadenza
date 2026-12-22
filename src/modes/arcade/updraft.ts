@@ -1,6 +1,7 @@
 // Updraft: your touch is your altitude. Each key press sets how high the comet flies (velocity mapped to height);
 // stop playing and it sinks. Thread gates marked with dynamics, pp to ff.
 
+import { t } from '../../core/i18n';
 import * as THREE from 'three';
 import type { GameCtx, ModeController } from '../../game/context';
 import type { NoteEvent } from '../../input/hub';
@@ -22,7 +23,6 @@ interface Gate {
 const RUN_SECONDS = 90;
 const GLIDER_Z = -2.2;
 const AMBER = linRgb(PALETTE.rightHand, 1.5);
-const COOL = linRgb(PALETTE.leftHand, 1.4);
 const yForVel = (v: number): number => 1 + (v / 127) * 8.5;
 
 export class Updraft extends ArcadeBase implements ModeController {
@@ -46,7 +46,7 @@ export class Updraft extends ArcadeBase implements ModeController {
   constructor(ctx: GameCtx) {
     super(ctx, 'updraft', 0);
     this.shared.add(this.ringGeo);
-    arcadeHud.set({ prompt: 'Soft is low, loud is high. Keep playing to stay up.', time: RUN_SECONDS, meter: 0 });
+    arcadeHud.set({ prompt: t('Soft is low, loud is high. Keep playing to stay up.'), time: RUN_SECONDS, meter: 0 });
     this.glider = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.ConeGeometry(0.32, 1.3, 5),
@@ -71,15 +71,16 @@ export class Updraft extends ArcadeBase implements ModeController {
     const d = DYNAMICS[this.markIdx];
     const y = yForVel((d.lo + d.hi) / 2);
     const group = new THREE.Group();
-    const t = this.markIdx / (DYNAMICS.length - 1);
-    const col = new THREE.Color(COOL[0] + (AMBER[0] - COOL[0]) * t, COOL[1] + (AMBER[1] - COOL[1]) * t, COOL[2] + (AMBER[2] - COOL[2]) * t).multiplyScalar(1.6);
-    const mat = new THREE.MeshBasicMaterial({ color: col, toneMapped: false, fog: false });
+    const mat = new THREE.MeshBasicMaterial({ color: PALETTE.ink, toneMapped: false, fog: false });
     group.add(new THREE.Mesh(this.ringGeo, mat));
     const c = textCanvas(d.mark, { px: 120, weight: 700, color: PALETTE.ivory, glow: PALETTE.brass, glowBlur: 20, italic: true });
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(c), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
     sp.scale.set((1.3 * c.width) / c.height, 1.3, 1);
-    sp.position.set(0, 2.05, 0);
+    // beside the ring: above it, the mark of a high gate would be off the top of the screen
+    sp.position.set(2.3, 0, 0);
     group.add(sp);
+    // a line down to the page, so the height of the gate and the distance to it can be read
+    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1.25, 0), new THREE.Vector3(0, -y, 0)]), new THREE.LineBasicMaterial({ color: PALETTE.octave, toneMapped: false, fog: false })));
     group.position.set(0, y, -66);
     this.ctx.stage.world.add(group);
     this.gates.push({ y, z: -66, mark: d.mark, group, mat, done: false });
@@ -98,11 +99,12 @@ export class Updraft extends ArcadeBase implements ModeController {
   update(dt: number, now: number): void {
     dt = this.step(dt, now);
     this.time += dt;
+    this.rules(this.over ? 0 : dt, this.speed);
     if (!this.over) {
       this.remaining -= dt;
       if (this.remaining <= 0) {
         this.remaining = 0;
-        this.gameOver(`${this.passed} gates in ${RUN_SECONDS} s`);
+        this.gameOver(t('{n} gates in {s} s', { n: this.passed, s: RUN_SECONDS }));
       }
       if (this.time - this.lastNote > 0.35) this.target = Math.max(1, this.target - 1.6 * dt);
       this.spawnIn -= dt;
@@ -122,7 +124,6 @@ export class Updraft extends ArcadeBase implements ModeController {
       if (!this.over) g.z += this.speed * dt;
       g.group.position.z = g.z;
       g.group.scale.setScalar(farScale(g.z, 66, 0.5));
-      g.group.rotation.z += dt * 0.4;
       if (!g.done && g.z >= GLIDER_Z) {
         g.done = true;
         const ok = Math.abs(this.y - g.y) < 1.15;
@@ -136,12 +137,12 @@ export class Updraft extends ArcadeBase implements ModeController {
           if (this.passed % 8 === 0) {
             this.level++;
             this.speed *= 1.08;
-            this.flash(`Level ${this.level}`, 'info');
+            this.flash(t('Level {n}', { n: this.level }), 'info');
             this.ctx.sfx.levelUp();
           }
         } else {
           this.combo = 0;
-          this.flash(`${g.mark} missed`, 'bad');
+          this.flash(t('{mark} missed', { mark: g.mark }), 'bad');
           this.ctx.sfx.fail();
           g.mat.color.set(PALETTE.red);
         }

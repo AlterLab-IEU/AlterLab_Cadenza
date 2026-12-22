@@ -12,3 +12,6 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void store.delete(k),
   clear: () => store.clear(),
 });
+
+// Node reports the language of the machine it runs on, and the app starts in it: the tests read English on any machine.
+Object.defineProperty(globalThis, 'navigator', { value: { language: 'en-GB' }, configurable: true, writable: true });

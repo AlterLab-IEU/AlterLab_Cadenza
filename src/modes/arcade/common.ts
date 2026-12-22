@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createStore } from '../../core/store';
 import { arcadeBest, arcadeRecord } from '../../core/progress';
 import type { GameCtx } from '../../game/context';
+import { t } from '../../core/i18n';
+import { HIGHWAY_LEN } from '../../stage/highway';
 
 export type ArcadeId = 'notehunt' | 'chordsiege' | 'updraft' | 'scalerunner' | 'tandem' | 'echo';
 
@@ -22,6 +24,8 @@ export interface ArcadeHud {
   flash: { text: string; kind: 'good' | 'bad' | 'info'; id: number } | null;
   /** Echo: the phrase's notes as empty heads, filled as you get them. */
   slots?: { n: number; done: number; wrong: boolean } | null;
+  /** Targets hit so far, kept as a tally at the side of the page. */
+  tally?: number | null;
   /** Counts game starts, so the start card shows again on "Again". */
   run: number;
 }
@@ -36,42 +40,42 @@ export function farScale(z: number, from: number, k = 1.25): number {
   return 1 + Math.max(0, Math.min(1, -z / from)) * k;
 }
 
-export const ARCADE_INFO: Record<ArcadeId, { title: string; skill: string; blurb: string; after: string }> = {
+export const ARCADE_INFO: Record<ArcadeId, { title: string; skill: string; blurb: string; does: string[] }> = {
   notehunt: {
     title: 'Note Hunt',
-    skill: 'Keyboard geography and sight-reading',
-    blurb: 'Crystals drift toward the keys carrying a note name, then a pitch with its octave, then a note on a staff. Play it to shoot it down before it lands.',
-    after: 'After Ducks ReDux',
+    skill: 'Finding keys and reading notes',
+    blurb: 'Cards slide down the lanes towards the keys. First they carry a letter, then a letter with its octave, then a note on a staff. Play it before it reaches you.',
+    does: ['Any octave counts on Names; the exact key on the harder tiers', 'Five lives, and a card that lands costs one', 'It speeds up as you get them'],
   },
   chordsiege: {
     title: 'Chord Siege',
     skill: 'Chord shapes in any inversion',
-    blurb: 'Monoliths carrying chord symbols march down the highway. Play every tone of the chord, any inversion, any octave, nothing extra, and it shatters.',
-    after: 'After Return to Castle Chordead and Star Chords',
+    blurb: 'Chord symbols come down the page, one after another. Play every note of the chord together, in any order and any octave, with nothing extra, and the card is ticked off.',
+    does: ['Start with the triads of C major; sevenths and colours come later', 'Show chord tones marks the keys while you learn the shapes', 'Three lives'],
   },
   updraft: {
     title: 'Updraft',
-    skill: 'Dynamic control (velocity)',
-    blurb: 'How hard you play is how high you fly. Thread the gates marked pp to ff by matching the dynamic, and keep playing to stay aloft.',
-    after: "After Gone Wailin'",
+    skill: 'Playing louder and softer on purpose',
+    blurb: 'How hard you play is how high you fly. Pass through the gates marked pp to ff by matching the loudness, and keep playing to stay in the air.',
+    does: ['Ninety seconds', 'Any key, any octave: only your touch matters', 'The touch meter shows what you just played'],
   },
   echo: {
     title: 'Echo',
     skill: 'Playing by ear',
-    blurb: 'The piano plays a short phrase; play it back by ear, note for note. Phrases grow longer and leave the pentatonic for the major scale, then any key.',
-    after: 'After the call-and-response of every music lesson',
+    blurb: 'The piano plays a short phrase; play it back note for note. The phrases grow longer, move from five notes to the whole major scale, and then to any key.',
+    does: ['Three lives', 'The first levels light the keys as they sound', 'After that you have only your ears'],
   },
   scalerunner: {
     title: 'Scale Runner',
-    skill: 'Scales, evenly, faster',
-    blurb: 'Up and back down a scale on the highway. Every clean run raises the tempo six percent; a rough one eases it. Chase your best clean BPM.',
-    after: 'After Scale Racer and Scale Warriors',
+    skill: 'Even, faster scales',
+    blurb: 'Up a scale and back down, over and over. Every clean run raises the tempo by six percent; a rough one eases it. The number to beat is your best clean tempo.',
+    does: ['Any key, six kinds of scale, one hand at a time', 'Fingering is shown on the notes', 'It ends when you stop'],
   },
   tandem: {
     title: 'Tandem',
     skill: 'Hands together',
-    blurb: 'Each hand alone is easy; together they are one rhythm, and that is what this trains. Twelve short patterns for five fingers a hand, from mirrored fingers to three against two. Each is walked note by note, then played with the click, slowly, and clean passes raise the tempo. After every pass it says which hand slipped and how far apart the hands landed.',
-    after: 'After the teacher who counts both hands as one rhythm',
+    blurb: 'Each hand alone is easy; together they are one rhythm, and that is what this trains. Twelve short patterns for five fingers a hand, from mirrored fingers to three against two.',
+    does: ['Walked note by note first, then with the click, slowly', 'Clean passes raise the tempo', 'After every pass it says which hand slipped and how far apart the hands landed'],
   },
 };
 
@@ -99,8 +103,8 @@ export abstract class ArcadeBase {
   constructor(protected ctx: GameCtx, readonly game: ArcadeId, maxLives: number) {
     this.lives = maxLives;
     arcadeHud.set({
-      active: true, game, title: ARCADE_INFO[game].title, score: 0, best: arcadeBest(game), lives: maxLives, maxLives, level: 1, combo: 0,
-      time: null, prompt: '', meter: null, over: null, flash: null, run: arcadeHud.get().run + 1,
+      active: true, game, title: t(ARCADE_INFO[game].title), score: 0, best: arcadeBest(game), lives: maxLives, maxLives, level: 1, combo: 0,
+      time: null, prompt: '', meter: null, over: null, flash: null, slots: null, tally: null, run: arcadeHud.get().run + 1,
     });
     ctx.stage.setCameraMode('arcade');
     ctx.stage.focusAll();
@@ -129,6 +133,14 @@ export abstract class ArcadeBase {
 
   protected onPause(): void {}
   protected onResume(): void {}
+
+  private ruleAt = 0;
+
+  /** Rules across the page that move down it with the targets, so their speed can be read off the floor. */
+  protected rules(dt: number, speed: number, gap = 7): void {
+    this.ruleAt = (this.ruleAt + speed * dt) % (gap * 4);
+    for (let k = 0; k * gap - this.ruleAt < HIGHWAY_LEN; k++) this.ctx.stage.highway.pushBeat(this.ruleAt - k * gap - 0.4, k % 4 === 0 ? 1 : 0.32);
+  }
 
   /** The time to simulate this frame: none while paused, and none while the start card is still up. */
   protected step(dt: number, now: number): number {

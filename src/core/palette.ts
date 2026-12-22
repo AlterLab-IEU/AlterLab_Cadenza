@@ -8,7 +8,7 @@ export const PALETTE = {
   paperBright: '#FBF8F1',
   ink: '#1B1A17',
   inkSoft: '#4A4740',
-  sepia: '#5A3E2B',
+  sepia: '#24584A',
   graphite: '#646057',
   rule: '#CFC6B3',
   octave: '#8E8676',
@@ -30,6 +30,6 @@ export const PALETTE = {
   feltLo: '#9A2A22',
   verdigris: '#2F5DA8',
   rightHand: '#1B1A17',
-  leftHand: '#5A3E2B',
+  leftHand: '#24584A',
   fog: '#F6F2E9',
 } as const;

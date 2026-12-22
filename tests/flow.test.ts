@@ -9,6 +9,7 @@ import { ChordSiege } from '../src/modes/arcade/chordSiege';
 import { READY_MS } from '../src/modes/arcade/common';
 import { CalibrateController } from '../src/modes/calibrate';
 import { LessonController, lessonHud } from '../src/modes/lesson';
+import { arcadeHud } from '../src/modes/arcade/common';
 import { InputHub } from '../src/input/hub';
 import { COURSE } from '../src/lessons/course';
 import { courseProgress, resetCourse } from '../src/lessons/progress';
@@ -17,7 +18,7 @@ import { BACKUP_FORMAT, collect, parseBackup } from '../src/core/backup';
 
 // labels in the 3D scene are drawn on a 2D canvas: a canvas that measures and draws nothing is enough here
 vi.stubGlobal('document', {
-  createElement: () => ({ width: 0, height: 0, getContext: () => ({ measureText: () => ({ width: 40 }), fillText: () => {}, beginPath: () => {}, roundRect: () => {}, fill: () => {} }) }),
+  createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({ measureText: () => ({ width: 40 }) } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? (() => {}), set: () => true }) }),
 });
 
 beforeEach(() => {
@@ -39,18 +40,20 @@ describe('training games', () => {
 
   it('nothing moves while the start card is up or the game is paused', () => {
     const g = new NoteHunt(rig().ctx, 'names');
-    const peek = g as unknown as { time: number; readyAt: number };
+    // the wait for the next card runs down only while the game runs
+    const peek = g as unknown as { spawnIn: number; readyAt: number };
+    const full = peek.spawnIn;
     g.update(0.016, clock.t * 1000);
-    expect(peek.time).toBe(0);
+    expect(peek.spawnIn).toBe(full);
     clock.t += READY_MS / 1000 + 0.1;
     g.update(0.016, clock.t * 1000);
-    expect(peek.time).toBeCloseTo(0.016, 5);
+    expect(peek.spawnIn).toBeCloseTo(full - 0.016, 5);
     g.setPaused(true);
     g.update(0.016, clock.t * 1000);
-    expect(peek.time).toBeCloseTo(0.016, 5);
+    expect(peek.spawnIn).toBeCloseTo(full - 0.016, 5);
     g.setPaused(false);
     g.update(0.016, clock.t * 1000);
-    expect(peek.time).toBeCloseTo(0.032, 5);
+    expect(peek.spawnIn).toBeCloseTo(full - 0.032, 5);
     g.dispose();
   });
 
@@ -93,6 +96,25 @@ describe('training games', () => {
       peek.destroy(peek.slabs[0]);
       expect(peek.level, `after ${k} chords`).toBe(peek.wave());
     }
+    expect(arcadeHud.get().tally).toBe(0);
+    g.update(0.016, clock.t * 1000 + 100);
+    expect(arcadeHud.get().tally).toBe(26);
+    g.dispose();
+  });
+
+  it('a chord card fills in a note head for each of its notes that is down', () => {
+    const r = rig();
+    const g = new ChordSiege(r.ctx, false, 1);
+    const peek = g as unknown as { slabs: { chord: { tones: number[] }; card: { face: { heads: { n: number; done: number } } } }[]; spawn(): void };
+    peek.spawn();
+    const { chord, card } = peek.slabs[0];
+    expect(card.face.heads).toEqual({ n: chord.tones.length, done: 0 });
+    const held = r.ctx.input.held as Map<number, unknown>;
+    held.set(60 + chord.tones[0], {});
+    held.set(72 + chord.tones[0], {});
+    held.set(60 + chord.tones[1], {});
+    g.update(0.016, clock.t * 1000);
+    expect(card.face.heads.done).toBe(2);
     g.dispose();
   });
 });

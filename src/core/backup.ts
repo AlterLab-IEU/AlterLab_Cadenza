@@ -1,10 +1,11 @@
 // Backup and restore. Cadenza keeps its state in the browser: settings, calibration, phrase levels and bests, the
-// course, the practice log (localStorage) and imported MIDI files (IndexedDB). All of it belongs to one address
+// course, the practice log and plan (localStorage) and imported MIDI files with your choice of tracks (IndexedDB). Takes are
+// not in it: they are for listening back this week, and can each be saved as a MIDI file. All of it belongs to one address
 // (localhost:5230) in one browser profile, so one file carries it to another machine, browser or port.
 
 import { readMidi } from '../music/midiImport';
 import { flushPractice } from './practice';
-import { allMidis, replaceMidis, type StoredMidi } from './midiStore';
+import { allMidis, replaceMidis, type HandChoice, type StoredMidi } from './midiStore';
 
 export const BACKUP_FORMAT = 'cadenza-backup';
 const PREFIX = 'cadenza.';
@@ -15,10 +16,15 @@ export interface Backup {
   saved: string;
   /** Every localStorage entry whose key starts with "cadenza.". */
   store: Record<string, string>;
-  midis: { id: string; name: string; added: number; data: string }[];
+  midis: { id: string; name: string; added: number; data: string; hands?: HandChoice }[];
 }
 
 export type ParsedBackup = Omit<Backup, 'midis'> & { midis: StoredMidi[] };
+
+const isTracks = (x: unknown): x is number[] => Array.isArray(x) && x.every((i) => Number.isInteger(i) && i >= 0);
+/** The choice of tracks saved with a file; anything unreadable falls back to the importer's own choice. */
+const handsOf = (h: HandChoice | undefined): { hands?: HandChoice } =>
+  h && isTracks(h.right) && isTracks(h.left) ? { hands: { right: h.right, left: h.left, ...(Number.isInteger(h.split) ? { split: h.split } : {}) } } : {};
 
 const toBase64 = (buf: ArrayBuffer): string => {
   const bytes = new Uint8Array(buf);
@@ -81,7 +87,7 @@ export function parseBackup(text: string): ParsedBackup {
     try {
       const data = fromBase64(m.data);
       readMidi(data);
-      return { id: m.id, name: m.name, added: m.added, data };
+      return { id: m.id, name: m.name, added: m.added, data, ...handsOf(m.hands) };
     } catch {
       throw new Error(`cannot read ${m.name} in this backup`);
     }
@@ -97,7 +103,7 @@ export async function makeBackup(): Promise<Backup> {
     version: 1,
     saved: new Date().toISOString(),
     store: collect(localStorage),
-    midis: midis.map((m) => ({ id: m.id, name: m.name, added: m.added, data: toBase64(m.data) })),
+    midis: midis.map((m) => ({ id: m.id, name: m.name, added: m.added, data: toBase64(m.data), ...handsOf(m.hands) })),
   };
 }
 

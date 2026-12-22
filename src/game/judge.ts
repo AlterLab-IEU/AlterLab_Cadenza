@@ -52,6 +52,27 @@ export function findMatch(notes: readonly Matchable[], pending: (i: number) => b
 }
 
 /**
+ * How long each note has to be held to count in full, in song seconds: a share of its written length, or of the time
+ * to the same hand's next note when that comes first (the hand has to move on). 0 for a note too short to judge.
+ */
+export function holdNeeds(notes: readonly { t: number; dur: number; hand: string }[]): Float32Array {
+  const out = new Float32Array(notes.length);
+  const next: Record<string, { t: number; after: number }> = {};
+  for (let i = notes.length - 1; i >= 0; i--) {
+    const n = notes[i];
+    const h = (next[n.hand] ??= { t: Infinity, after: Infinity });
+    // notes struck together share the next onset
+    if (n.t < h.t - 0.03) {
+      h.after = h.t;
+      h.t = n.t;
+    }
+    const len = Math.min(n.dur, h.after - n.t);
+    if (len >= TUNING.hold.min) out[i] = len * TUNING.hold.share;
+  }
+  return out;
+}
+
+/**
  * The DD rule at the end of each phrase. Levelling up is immediate and visible (the reward); levelling down
  * waits for `downPasses` rough passes in a row so one stumble does not take notes away (hysteresis).
  * `fails` is the count of consecutive rough passes before this one.

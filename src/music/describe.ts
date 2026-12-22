@@ -1,6 +1,7 @@
 // Plain-language facts about a piece for the song page: what the key signature and time signature mean, and the
 // range of notes it uses, spelled in its key.
 
+import { t } from '../core/i18n';
 import type { Song } from './song';
 import { LETTERS, ACC, makeKey, parseKey, signatureLetters, spell } from './keys';
 
@@ -14,7 +15,11 @@ export function keyFact(song: Song): string | null {
   const n = sig.length;
   const kind = sig.length && sig[0].alter > 0 ? 'sharp' : 'flat';
   const list = sig.map((s) => `${LETTERS[s.letter]}${ACC(s.alter)}`).join(' ');
-  return n === 0 ? `${song.keyName}: no sharps or flats.` : `${song.keyName}: ${NUM[n]} ${kind}${n > 1 ? 's' : ''} in the key signature, ${list}.`;
+  const name = t(song.keyName);
+  if (n === 0) return t('{key}: no sharps or flats.', { key: name });
+  const one = kind === 'sharp' ? '{key}: one sharp in the key signature, {list}.' : '{key}: one flat in the key signature, {list}.';
+  const many = kind === 'sharp' ? '{key}: {n} sharps in the key signature, {list}.' : '{key}: {n} flats in the key signature, {list}.';
+  return t(n === 1 ? one : many, { key: name, n: t(NUM[n]), list });
 }
 
 export function meterFact(song: Song): string {
@@ -22,9 +27,9 @@ export function meterFact(song: Song): string {
   const sig = `${m.num}/${m.den}`;
   if (m.den === 8 && m.num % 3 === 0 && m.num > 3) {
     const beats = m.num / 3;
-    return `${sig}: ${NUM[beats] ?? beats} beats in each bar, each a dotted quarter (three eighth notes).`;
+    return t('{sig}: {n} beats in each bar, each a dotted quarter (three eighth notes).', { sig, n: t(NUM[beats] ?? String(beats)) });
   }
-  return `${sig}: ${NUM[m.num] ?? m.num} ${VALUE[m.den] ?? ''} beats in each bar.`;
+  return t('{sig}: {n} {value} beats in each bar.', { sig, n: t(NUM[m.num] ?? String(m.num)), value: t(VALUE[m.den] ?? '') });
 }
 
 export function rangeFact(song: Song): string | null {
@@ -36,5 +41,5 @@ export function rangeFact(song: Song): string | null {
     if (n.midi < lo.midi) lo = n;
     if (n.midi > hi.midi) hi = n;
   }
-  return `Lowest note ${spell(lo.midi, key).name}, highest ${spell(hi.midi, key).name}.`;
+  return t('Lowest note {lo}, highest {hi}.', { lo: spell(lo.midi, key).name, hi: spell(hi.midi, key).name });
 }

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { AudioEngine } from '../audio/engine';
 import { PIANO_SOURCES, Piano, type PianoSource } from '../audio/piano';
 import { notePlayed, practised } from '../core/practice';
+import { resetSong } from '../core/progress';
 import { Band } from '../audio/band';
 import { LiveInstrument, type LeadId } from '../audio/live';
 import { Sfx } from '../audio/sfx';
@@ -20,11 +21,14 @@ import { builtinSongs, scaleSong } from '../music/library';
 import { fitSongToRange } from '../music/fit';
 import { fingerNotes } from '../music/fingering';
 import { PALETTE } from '../core/palette';
-import { songFromMidi } from '../music/midiImport';
-import { allMidis, putMidi, deleteMidi } from '../core/midiStore';
+import { midiTracks, songFromMidi, type TrackInfo } from '../music/midiImport';
+import { allMidis, putMidi, deleteMidi, type HandChoice } from '../core/midiStore';
+import { deleteTake, listTakes, saveTake, takeMidi, takeSong, type Take } from '../core/takes';
+import { planDid } from '../core/plan';
+import { t, tn } from '../core/i18n';
 import type { Song } from '../music/song';
 import { LearnController, learnHud, type LearnConfig, type LearnResults } from '../modes/learn';
-import { DEFAULT_SESSION, SessionController, type SessionConfig } from '../modes/session';
+import { DEFAULT_SESSION, SessionController, sessionHud, type SessionConfig } from '../modes/session';
 import { DEFAULT_VOICES } from '../audio/voices';
 import { ArcadeBase, type ArcadeId } from '../modes/arcade/common';
 import { Echo } from '../modes/arcade/echo';
@@ -75,6 +79,20 @@ export interface AppState {
   lessonResume: number | null;
   /** The lesson step that opened the piece or the jam: where leaving early leads back to. */
   lessonStep: number | null;
+  /** An imported file waiting to be told which hand plays which track (`id` when it is already in the library). */
+  importing: ImportDraft | null;
+  /** The last takes, newest first. */
+  takes: Take[];
+  /** The browser took the graphics away (a driver reset, another program): nothing can be drawn until it is back. */
+  gpuLost: boolean;
+}
+
+export interface ImportDraft {
+  id: string | null;
+  name: string;
+  data: ArrayBuffer;
+  tracks: TrackInfo[];
+  hands: HandChoice;
 }
 
 export const app = createStore<AppState>({
@@ -94,6 +112,9 @@ export const app = createStore<AppState>({
   fromLesson: null,
   lessonResume: null,
   lessonStep: null,
+  importing: null,
+  takes: [],
+  gpuLost: false,
 });
 
 let toastId = 0;
@@ -121,6 +142,9 @@ export class Game implements GameCtx {
   /** The coach of the Tandem ladder while it is being climbed. */
   private tandem: TandemSession | null = null;
   private wake: WakeLockSentinel | null = null;
+  private importQueue: ImportDraft[] = [];
+  /** The training game on stage and when it began, for the day's plan. */
+  private drill: { id: ArcadeId; at: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement, fxLayer: HTMLElement) {
     const s = settings.get();
@@ -132,6 +156,17 @@ export class Game implements GameCtx {
     this.stage.setCameraMode('orbit');
     this.stage.start((dt, now) => this.frame(dt, now));
     app.set({ songs: [...builtinSongs()] });
+    // The picture can be lost while the sound goes on: stop, and say so (three.js draws again if it comes back).
+    canvas.addEventListener('webglcontextlost', () => {
+      this.autoPause();
+      const jam = this.session();
+      if (jam && !sessionHud.get().muted) jam.toggleMute();
+      app.set({ gpuLost: true });
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      app.set({ gpuLost: false });
+      this.toast(t('The picture is back'));
+    });
     let prev = s;
     settings.subscribe(() => {
       const n = settings.get();
@@ -160,7 +195,7 @@ export class Game implements GameCtx {
     this.input.onAction((a, v) => this.onAction(a, v));
     this.input.onPad((p, vel, perf) => this.controller?.pad?.(p, vel, perf));
     this.input.onDeviceLost((name) => {
-      if (this.autoPause()) this.toast(`${name || 'The keyboard'} was disconnected: paused`);
+      if (this.autoPause()) this.toast(t('{name} was disconnected: paused', { name: name || t('The keyboard') }));
     });
     // Tab is the computer keyboard's sustain pedal only while playing; on menus and cards it moves the focus.
     app.subscribe(() => {
@@ -239,7 +274,8 @@ export class Game implements GameCtx {
     this.lead = new LiveInstrument(this.eng);
     this.sfx = new Sfx(this.eng);
     if (requestMidi) void this.input.initMidi();
-    void this.loadImported().catch(() => this.toast('Could not load your imported MIDI files'));
+    void this.loadImported().catch(() => this.toast(t('Could not load your imported MIDI files')));
+    void this.refreshTakes();
     const s = settings.get();
     // An octave beyond the keyboard each way: notes folded into range still sound at their written pitch.
     const piano = this.piano;
@@ -264,7 +300,7 @@ export class Game implements GameCtx {
     const songs: Song[] = [];
     for (const m of stored) {
       try {
-        const { song } = songFromMidi(m.data, m.name);
+        const { song } = songFromMidi(m.data, m.name, undefined, m.hands);
         song.id = m.id;
         songs.push(song);
       } catch {
@@ -274,25 +310,121 @@ export class Game implements GameCtx {
     if (songs.length) app.set((st) => ({ songs: [...st.songs.filter((x) => x.category !== 'imported'), ...songs] }));
   }
 
+  /**
+   * Take in a MIDI file. Two tracks are the two hands and go straight in; anything else (one track for both hands, a
+   * band score) asks first which hand plays what.
+   */
   async importMidi(file: File): Promise<void> {
     try {
       const data = await file.arrayBuffer();
-      const { song, report } = songFromMidi(data, file.name);
-      await putMidi({ id: song.id, name: file.name, data, added: Date.now() });
-      app.set((st) => ({ songs: [...st.songs.filter((x) => x.id !== song.id), song], selected: song.id }));
-      const notes = [
-        `${song.notes.length} notes`,
-        report.droppedTracks ? `${report.droppedTracks} other track${report.droppedTracks > 1 ? 's' : ''} left out` : '',
-      ].filter(Boolean);
-      this.toast(`Imported ${song.title}: ${notes.join(', ')}`);
+      const { tracks, suggested } = midiTracks(data);
+      if (tracks.length === 2 && suggested.right[0] !== suggested.left[0]) await this.keepImport({ id: null, name: file.name, data, tracks, hands: suggested });
+      else {
+        this.importQueue.push({ id: null, name: file.name, data, tracks, hands: suggested });
+        this.nextImport();
+      }
     } catch (err) {
-      this.toast(`Could not read ${file.name}: ${(err as Error).message}`);
+      this.toast(t('Could not read {name}: {why}', { name: file.name, why: t((err as Error).message) }));
     }
+  }
+
+  private nextImport(): void {
+    if (!app.get().importing) app.set({ importing: this.importQueue.shift() ?? null });
+  }
+
+  /** The chooser's answer: keep the file with these hands, or null to leave it (or leave it as it was). */
+  async answerImport(hands: HandChoice | null): Promise<void> {
+    const draft = app.get().importing;
+    app.set({ importing: null });
+    if (draft && hands) {
+      try {
+        await this.keepImport({ ...draft, hands });
+      } catch (err) {
+        this.toast(t('Could not read {name}: {why}', { name: draft.name, why: t((err as Error).message) }));
+      }
+    }
+    this.nextImport();
+  }
+
+  private async keepImport(d: ImportDraft): Promise<void> {
+    const { song, report } = songFromMidi(d.data, d.name, undefined, d.hands);
+    if (d.id) song.id = d.id;
+    await putMidi({ id: song.id, name: d.name, data: d.data, added: Date.now(), hands: d.hands });
+    // other hands, other notes: levels and bests of the old reading do not belong to the new one
+    if (d.id) resetSong(d.id);
+    app.set((st) => ({ songs: [...st.songs.filter((x) => x.id !== song.id), song], selected: song.id }));
+    const left = report.leftOut.length ? ` ${t('Left out: {tracks}.', { tracks: report.leftOut.slice(0, 4).join(', ') + (report.leftOut.length > 4 ? '…' : '') })}` : '';
+    this.toast(`${tn(song.notes.length, 'Imported {title}: {n} note.', 'Imported {title}: {n} notes.', { title: song.title })}${left}`);
+  }
+
+  /** Choose again which hand plays which track of an imported piece. */
+  async rechooseHands(id: string): Promise<void> {
+    const m = (await allMidis()).find((x) => x.id === id);
+    if (!m) return;
+    const { tracks, suggested } = midiTracks(m.data);
+    app.set({ importing: { id, name: m.name, data: m.data, tracks, hands: m.hands ?? suggested } });
   }
 
   async removeImported(id: string): Promise<void> {
     await deleteMidi(id);
     app.set((st) => ({ songs: st.songs.filter((s) => s.id !== id), selected: st.selected === id ? null : st.selected }));
+  }
+
+  // ---------- takes ----------
+
+  async refreshTakes(): Promise<void> {
+    try {
+      app.set({ takes: await listTakes() });
+    } catch {
+      /* no database here: takes live only as long as their results page */
+    }
+  }
+
+  private keepTake(take: Take | null): void {
+    if (!take) return;
+    app.set((st) => ({ takes: [take, ...st.takes.filter((x) => x.id !== take.id)] }));
+    void saveTake(take).then(() => this.refreshTakes()).catch(() => {});
+  }
+
+  async dropTake(id: string): Promise<void> {
+    app.set((st) => ({ takes: st.takes.filter((x) => x.id !== id) }));
+    await deleteTake(id).catch(() => {});
+  }
+
+  /** Play a take back on the stage: your notes on the highway and the staff, with the band, at the tempo you played. */
+  playTake(take: Take): void {
+    const st = app.get();
+    const s = settings.get();
+    const written = take.songId ? st.songs.find((x) => x.id === take.songId) ?? null : null;
+    const song = takeSong(take, written ? fitSongToRange(written, s.lowNote, s.highNote).song : null);
+    const back = st.screen === 'results' && st.results && st.lastConfig ? { results: st.results, config: st.lastConfig } : take.kind === 'session' ? 'sessionSetup' as const : 'songs' as const;
+    this.playSong({
+      song, hands: 'both', mode: 'listen', fixedPct: 1, speed: take.speed, loop: null, accelerator: false, levelUpInLoop: false, metronome: false,
+      span: [take.from, take.to], replay: { back, own: true },
+    }, true);
+  }
+
+  /** Save a take as a MIDI file, for a notation program or a sequencer. */
+  saveTakeMidi(take: Take): void {
+    const blob = new Blob([takeMidi(take) as BlobPart], { type: 'audio/midi' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${take.title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'take'} ${new Date(take.at).toISOString().slice(0, 10)}.mid`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  private endReplay(): void {
+    const back = app.get().lastConfig?.replay?.back ?? 'songs';
+    if (typeof back === 'string') {
+      this.go(back);
+      return;
+    }
+    this.setController(null);
+    app.set({ screen: 'results', results: back.results, lastConfig: back.config, overlay: 'none' });
+    this.stage.setCameraMode('orbit');
   }
 
   // ---------- GameCtx ----------
@@ -384,7 +516,7 @@ export class Game implements GameCtx {
     if (a === 'masterVolume') settings.set({ master: v });
     else if (a === 'bandVolume') settings.set({ band: v });
     else if (a === 'assistVolume') settings.set({ assist: v });
-    else if (a === 'riff' && this.controller instanceof LearnController && !app.get().lastConfig?.tandem) {
+    else if (a === 'riff' && this.controller instanceof LearnController && !app.get().lastConfig?.tandem && !app.get().lastConfig?.replay) {
       if (app.get().overlay === 'riff') app.set({ overlay: learnHud.get().paused ? 'pause' : 'none' });
       else {
         if (!learnHud.get().paused) this.controller.togglePause();
@@ -419,6 +551,9 @@ export class Game implements GameCtx {
   // ---------- navigation ----------
 
   private setController(c: ModeController | null): void {
+    // a training game that was given some time ticks its line in the day's plan
+    if (this.drill && performance.now() - this.drill.at > 20_000) planDid({ kind: 'game', id: this.drill.id });
+    this.drill = null;
     // leaving a game that is not over keeps its score if it is a best
     if (this.controller instanceof ArcadeBase) this.controller.quit();
     this.controller?.dispose();
@@ -446,7 +581,7 @@ export class Game implements GameCtx {
   private prepare(song: Song): Song {
     const s = settings.get();
     const { song: fitted, changed } = fitSongToRange(song, s.lowNote, s.highNote);
-    if (changed) this.toast(`${changed} notes moved by octaves to fit your ${s.highNote - s.lowNote + 1}-key range; they still sound where they are written`);
+    if (changed) this.toast(t('{n} notes moved by octaves to fit your {keys}-key range; they still sound where they are written', { n: changed, keys: s.highNote - s.lowNote + 1 }));
     // Fingering for the keys you will actually press.
     const fingers = fingerNotes(fitted.notes);
     return { ...fitted, notes: fitted.notes.map((n, i) => ({ ...n, finger: fingers[i] || undefined })) };
@@ -461,14 +596,14 @@ export class Game implements GameCtx {
     // keyboard too small to hold it as written.
     const range = settings.get();
     const asWritten = !!cfg.tandem && cfg.song.range[0] >= range.lowNote && cfg.song.range[1] <= range.highNote;
-    const prepared = { ...cfg, song: asWritten ? cfg.song : this.prepare(cfg.song) };
+    const prepared = { ...cfg, song: asWritten || cfg.replay?.own ? cfg.song : this.prepare(cfg.song) };
     // The song's band (a jazz tune brings its brushes, upright and electric piano); the groove's own otherwise.
     this.band.setVoices(prepared.song.backing?.voices);
     this.sfx?.select();
     const c = new LearnController(this, prepared, (r) => this.onResults(r));
     c.onStall = () => {
       if (app.get().overlay === 'none') app.set({ overlay: 'pause' });
-      this.toast('Paused while you were away');
+      this.toast(t(app.get().gpuLost ? 'Paused: the graphics stopped' : 'Paused while you were away'));
     };
     this.setController(c);
     if (cfg.song.category !== 'exercise' && !cfg.song.hidden) practised('song', cfg.song.id);
@@ -490,7 +625,12 @@ export class Game implements GameCtx {
         this.leaveTandem();
         return;
       }
+      if (app.get().lastConfig?.replay) {
+        this.endReplay();
+        return;
+      }
       this.setController(null);
+      this.keepTake(r.take);
       app.set({ screen: 'results', results: r, overlay: 'none' });
       this.stage.setCameraMode('orbit');
     }, 1200);
@@ -508,6 +648,12 @@ export class Game implements GameCtx {
       this.leaveTandem();
       return;
     }
+    if (app.get().lastConfig?.replay) {
+      this.endReplay();
+      return;
+    }
+    // a loop has no end and so no results: its last pass is kept to hear back
+    if (this.controller instanceof LearnController && app.get().lastConfig?.loop) this.keepTake(this.controller.currentTake());
     if (this.controller instanceof LearnController && app.get().lastConfig?.scaleRun) {
       const r = this.controller.scaleRunResult();
       this.setController(null);
@@ -534,7 +680,8 @@ export class Game implements GameCtx {
     this.sfx?.select();
     practised('lesson', id);
     this.setController(new LessonController(this, id, step, (lesson) => {
-      this.toast(`Lesson done: ${lesson.title}`);
+      planDid({ kind: 'lesson', id: lesson.id });
+      this.toast(t('Lesson done: {title}', { title: t(lesson.title) }));
       this.go('lessons');
     }));
     app.set({ screen: 'lesson', overlay: 'none', fromLesson: null, lessonResume: null, lessonStep: null });
@@ -572,7 +719,8 @@ export class Game implements GameCtx {
     markLesson(fromLesson, lessonStep ?? (lesson ? lesson.steps.length - 1 : 0), true);
     this.go('lessons');
     app.set({ fromLesson: null, lessonResume: null, lessonStep: null });
-    if (lesson) this.toast(`Lesson done: ${lesson.title}`);
+    planDid({ kind: 'lesson', id: fromLesson });
+    if (lesson) this.toast(t('Lesson done: {title}', { title: t(lesson.title) }));
   }
 
   learn(): LearnController | null {
@@ -621,13 +769,14 @@ export class Game implements GameCtx {
   endSession(): void {
     const c = this.session();
     const summary = c?.summary() ?? null;
+    this.keepTake(c?.take() ?? null);
     const { fromLesson, lessonStep } = app.get();
     if (fromLesson) {
       // a lesson's jam counts once there has been some playing in it
       if (!c || c.played >= SESSION_STEP_NOTES || lessonStep === null) this.completeLessonStep();
       else {
         this.startLesson(fromLesson, lessonStep);
-        this.toast('Play with the band for a little before you move on');
+        this.toast(t('Play with the band for a little before you move on'));
       }
       return;
     }
@@ -647,6 +796,7 @@ export class Game implements GameCtx {
       const last = song.phrases.length - 1;
       this.playSong({ song, hands: opts.hand ?? 'R', mode: 'fixed', fixedPct: 1, speed: 1, loop: { from: 0, to: last }, accelerator: false, levelUpInLoop: false, metronome: true, scaleRun: true });
       app.set({ arcade: id });
+      this.drill = { id, at: performance.now() };
       return;
     }
     if (id === 'tandem') {
@@ -658,11 +808,13 @@ export class Game implements GameCtx {
       this.playSong({ song: tandemSong(), fixedPct: 1, accelerator: false, levelUpInLoop: false, ...session.shape(), tandem: true, coach: (pass) => session.next(pass) });
       this.tandem = session;
       app.set({ arcade: id });
+      this.drill = { id, at: performance.now() };
       return;
     }
     const c = id === 'notehunt' ? new NoteHunt(this, opts.tier ?? 'names') : id === 'chordsiege' ? new ChordSiege(this, opts.hints ?? false, opts.wave ?? 1) : id === 'echo' ? new Echo(this) : new Updraft(this);
     this.setController(c);
     app.set({ screen: 'arcadePlay', arcade: id, overlay: 'none' });
+    this.drill = { id, at: performance.now() };
   }
 
   /** The same game again, with the options it was started with. */

@@ -7,6 +7,7 @@
 import type { HandSel } from '../music/song';
 import type { SessionConfig } from '../modes/session';
 import { PIECES } from './pieces';
+import { TUNE_LESSONS } from './songbook';
 import { intervals, inversions, minorScales, rests } from './skills';
 
 export type Mark = 'target' | 'done' | 'ink' | 'red';
@@ -57,7 +58,7 @@ export type Task =
   /** Read each note from the staff and play it (exact key). */
   | { kind: 'read'; clef: 'treble' | 'bass'; notes: number[]; fifths?: number; say: string }
   /** Play on the clicks: onsets in beats from the first downbeat after a one-bar count-in, `repeats` times. `meter` is beats per bar (4 unless set). */
-  | { kind: 'rhythm'; bpm: number; beats: number; pattern: number[]; rests?: number[]; repeats: number; meter?: number; say: string }
+  | { kind: 'rhythm'; bpm: number; beats: number; pattern: number[]; rests?: number[]; repeats: number; meter?: number; /** Beats each note of the pattern lasts, for the ones that have to be held (0 or left out: any length). */ holds?: number[]; say: string }
   /** Play `count` notes with a velocity in [lo, hi]. */
   | { kind: 'velocity'; lo: number; hi: number; count: number; level: string; say: string }
   /** Jam in Session mode with these settings; Esc comes back to the lesson. */
@@ -129,6 +130,18 @@ const BASICS: Lesson[] = [
         task: { kind: 'ascending', count: 6, say: 'Play 6 keys in a row, each one higher than the last' },
         hint: 'Start anywhere and walk to the right.',
       },
+      {
+        title: 'Your first tune',
+        body: [
+          'Three black keys are enough for a tune. Find a group of three near the middle and play it from right to left: high, middle, low. That is the start of Hot Cross Buns.',
+          'Press Hear it, then play it through. Any three fingers will do.',
+        ],
+        figure: { kind: 'keys', from: 60, to: 76, groups: true, marks: marks([66, 68, 70]), labels: { 66: 'low', 68: 'mid', 70: 'high' } },
+        task: { kind: 'sequence', notes: [70, 68, 66, 70, 68, 66, 66, 66, 66, 66, 68, 68, 68, 68, 70, 68, 66], say: 'High middle low, twice; low four times, middle four times; high middle low' },
+        demo: [[70], [68], [66], [], [70], [68], [66], [], [66], [66], [66], [66], [68], [68], [68], [68], [70], [68], [66]],
+        demoBpm: 132,
+        hint: 'All of it is on the three black keys that sit together.',
+      },
     ],
   },
   {
@@ -142,6 +155,7 @@ const BASICS: Lesson[] = [
         body: [
           'The white keys are named with the first seven letters: A B C D E F G. After G the letters start again at A.',
           'C is the white key just to the left of a group of two black keys. Every C on the piano sits in the same place in the pattern.',
+          'If you learned Do Re Mi at school, they are the same notes: C is Do, D Re, E Mi, F Fa, G Sol, A La, B Si.',
         ],
         figure: { kind: 'keys', from: 48, to: 71, labels: 'white', marks: marks([48, 60]) },
       },
@@ -269,9 +283,9 @@ const BASICS: Lesson[] = [
       },
       {
         title: 'Quarter, quarter, half',
-        body: ['Play this rhythm on any key, twice: quarter, quarter, half. Count 1, 2, 3-4: the half note starts on 3 and you hold it through 4.'],
+        body: ['Play this rhythm on any key, twice: quarter, quarter, half. Count 1, 2, 3-4: the half note starts on 3 and you hold the key down through 4. Letting go early does not count.'],
         figure: { kind: 'rhythm', pattern: [0, 1, 2], beats: 4 },
-        task: { kind: 'rhythm', bpm: 72, beats: 4, pattern: [0, 1, 2], repeats: 2, say: 'Quarter, quarter, half, twice' },
+        task: { kind: 'rhythm', bpm: 72, beats: 4, pattern: [0, 1, 2], holds: [0, 0, 2], repeats: 2, say: 'Quarter, quarter, half, twice' },
         demo: [[60], [62], [64], []],
         demoBpm: 72,
       },
@@ -487,25 +501,28 @@ const BASICS: Lesson[] = [
     id: 'first-piece',
     part: 'Expression',
     title: 'Your first piece',
-    blurb: 'Both hands together, then Ode to Joy on the highway.',
+    blurb: 'Ode to Joy with one hand: five keys, and nothing you have not already played.',
     steps: [
-      {
-        title: 'Two hands at once',
-        body: ['Left hand on C3, right hand on E4. Play them together, at the same moment.'],
-        figure: { kind: 'keys', from: 45, to: 69, labels: 'c', marks: marks([48, 64]) },
-        task: { kind: 'chord', pcs: [0, 4], name: 'C and E', say: 'Left C3 and right E4 together' },
-      },
       {
         title: 'How the highway works',
         body: [
-          'In Learn mode the notes come towards the keyboard down lanes, one lane per key. Play each note as it reaches the double bar line. Filled notes are for the right hand, open notes for the left.',
-          'Note by note stops each note at the line until you play it, so you can take your time. The staff above shows the same notes as printed music.',
+          'In a song the notes come towards the keyboard down lanes, one lane for each key. Play each note as it reaches the double bar line. Filled notes are for the right hand, open notes for the left.',
+          'For now every note waits at the line until you play it, so there is no hurry. The small number beside a note is the finger to use. The staff above shows the same notes as printed music; you can ignore it until you have learned to read it.',
         ],
+      },
+      {
+        title: 'The first line',
+        body: [
+          'Right hand in C position again: thumb on middle C, one finger to a key. Beethoven\'s tune starts on E, under your middle finger, and walks up and down from there. Play the line through twice without a wrong key.',
+        ],
+        figure: { kind: 'keys', from: 57, to: 69, labels: 'white', marks: marks(whites(60, 67)), fingers: { 60: 1, 62: 2, 64: 3, 65: 4, 67: 5 } },
+        listen: { songId: 'ode-to-joy', phrases: [0, 0], hands: 'R' },
+        task: { kind: 'song', songId: 'ode-to-joy', hands: 'R', speed: 0.7, phrases: [0, 0], passes: 2, say: 'The first four bars, right hand' },
       },
       {
         title: 'Ode to Joy, right hand',
         body: [
-          'Beethoven\'s melody stays in your right-hand C position, thumb on middle C, apart from one low G at the end of the middle section: reach the thumb down for it. It opens note by note at three-quarter speed, so each note waits for you.',
+          'Now the whole tune. It stays in the same five keys, apart from one low G at the end of the middle section: reach the thumb down for it. Each note still waits for you.',
         ],
         task: { kind: 'song', songId: 'ode-to-joy', hands: 'R', speed: 0.75, say: 'Open Ode to Joy (right hand, note by note)' },
       },
@@ -513,8 +530,30 @@ const BASICS: Lesson[] = [
   },
 ];
 
-/** The whole course: the basics, then pieces from the library taken apart one by one. */
-export const COURSE: Lesson[] = [...BASICS, ...PIECES];
+/**
+ * The whole course, in order. Tunes come first and theory when a tune needs it: a lesson that names an idea is
+ * followed, as soon as it can be, by a piece that uses it.
+ */
+const ORDER: [string, string[]][] = [
+  ['First tunes', ['keyboard', 'alphabet', 'hands', 'first-piece', 'two-hands']],
+  ['Time and reading', ['beat', 'values', 'piece-twinkle', 'rests', 'staff', 'intervals', 'piece-mary-lamb', 'piece-frere-jacques', 'accidentals', 'dynamics']],
+  ['Keys and chords', ['scales', 'chords', 'piece-the-saints', 'piece-amazing-grace', 'minor-scales', 'piece-uskudar', 'inversions', 'piece-paper-boats']],
+  ['Pieces', [
+    'piece-night-train', 'piece-hanon-1', 'piece-amber-hour', 'piece-minuet', 'piece-fur-elise', 'piece-prelude-c', 'piece-salt-air', 'piece-chopin-e-minor',
+    'piece-brass-tacks', 'piece-happy-farmer', 'piece-gymnopedie', 'piece-k545', 'piece-opening-night',
+  ]],
+  ['Improvising', ['improv-first-solo', 'improv-blues']],
+];
+const ALL: Lesson[] = [...BASICS, ...TUNE_LESSONS, ...PIECES];
+export const COURSE: Lesson[] = ORDER.flatMap(([part, ids]) =>
+  ids.map((id) => {
+    const lesson = ALL.find((l) => l.id === id);
+    if (!lesson) throw new Error(`No lesson ${id}`);
+    return { ...lesson, part };
+  }),
+);
+/** Lessons written but left out of the order (a test keeps this empty). */
+export const UNLISTED = ALL.filter((l) => !COURSE.some((c) => c.id === l.id)).map((l) => l.id);
 
 /** The lesson that teaches a piece from the library, if there is one. */
 export const lessonForSong = (songId: string): Lesson | undefined =>

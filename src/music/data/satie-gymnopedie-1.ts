@@ -14,6 +14,7 @@ const data: ScoreData = {
   meter: {"num": 3, "den": 4},
   keyName: "D major",
   source: {"name": "Mutopia Project: gymnopedie_1", "typesetter": "Evin Robertson", "edition": "Rouart, Lerolle et Cie", "licence": "Public domain", "checked": "Not cross-checked against a second encoding.", "fixes": []},
+  slurs: [["R", 13.0, 24.0], ["R", 37.0, 54.0], ["R", 93.0, 111.0]],
   phrases: [
     ["Rocking chords", "g0", 0.0, 12.0],
     ["The tune", "g1", 12.0, 36.0],

@@ -522,14 +522,14 @@ export const PIECES: Lesson[] = [
       {
         title: 'Jam with the band',
         body: [
-          'Now with the band. The red key is home (A), the blue keys are the notes of the chord the band is on: the safest places to land. Play small ideas, leave space, end on a blue or red key. Press Esc to come back.',
+          'Now with the band. The key with the filled mark is home (A); the keys with a blue rule are the notes of the chord the band is on: the safest places to land. Play small ideas, leave space, end on one of those. Press Esc to come back.',
         ],
         task: { kind: 'session', preset: { key: 9, scale: 'minPent', style: 'pop', bpm: 92, followChords: false, trade: false }, say: 'Jam in A minor pentatonic' },
       },
       {
         title: 'Trade with the band',
         body: [
-          'Now take turns. The band\'s piano plays two bars; you answer in the next two. Copy its rhythm if you like, keep to the five notes, and end on a blue key. Each answer is read back to you.',
+          'Now take turns. The band\'s piano plays two bars; you answer in the next two. Copy its rhythm if you like, keep to the five notes, and end on a key with a blue rule. Each answer is read back to you.',
         ],
         task: { kind: 'session', preset: { key: 9, scale: 'minPent', style: 'pop', bpm: 88, followChords: false, trade: true }, say: 'Answer the band, two bars at a time' },
       },

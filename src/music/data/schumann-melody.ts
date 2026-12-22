@@ -14,6 +14,7 @@ const data: ScoreData = {
   meter: {"num": 4, "den": 4},
   keyName: "C major",
   source: {"name": "Mutopia Project: schumann-op68-01-melodie", "typesetter": "Philippe Hézaine", "edition": "Breitkopf & Härtel", "licence": "CC BY-SA 2.5", "checked": "Not cross-checked against a second encoding.", "fixes": []},
+  slurs: [["R", 0.0, 7.0], ["R", 8.0, 14.0], ["R", 16.0, 18.0], ["R", 20.0, 22.0], ["R", 40.0, 46.0], ["R", 48.0, 50.0], ["R", 52.0, 54.0], ["R", 72.0, 78.0], ["L", 0.0, 7.5], ["L", 8.0, 15.0], ["L", 16.0, 19.5], ["L", 20.0, 23.5], ["L", 24.0, 31.0], ["L", 32.0, 39.5], ["L", 48.0, 51.5], ["L", 52.0, 55.5], ["L", 56.0, 63.0], ["L", 64.0, 71.5], ["L", 72.0, 79.0]],
   phrases: [
     ["Melody", "g0", 0.0, 16.0],
     ["Melody again", "g0", 16.0, 32.0],

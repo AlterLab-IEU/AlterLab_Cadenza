@@ -8,6 +8,7 @@ import { SongBuilder, type SeqItem } from './builder';
 import { SCORES, songFromScore } from './classics';
 import { originalSongs } from './originals';
 import { songbook } from './songbook';
+import { TUNES } from './tunes';
 import { jazzSongs } from './jazz';
 import { SCALES, parseNote, type ScaleId } from './theory';
 import type { Hand, Song } from './song';
@@ -318,6 +319,18 @@ export function scaleSong(root: number, scale: ScaleId, octaves: 1 | 2, bpm: num
   return b.build();
 }
 
+/** The classical shelf, easiest first. */
+export const CLASSICAL = [
+  'mozart-minuet-k2', 'schumann-melody', 'schumann-soldiers-march', 'tchaikovsky-old-french', 'bach-minuet-g', 'bach-minuet-gm', 'bach-musette',
+  'bach-prelude-939', 'tchaikovsky-morning-prayer', 'burgmuller-candeur', 'burgmuller-innocence', 'fur-elise', 'schumann-happy-farmer',
+  'schumann-wild-rider', 'chopin-prelude-7', 'prelude-in-c', 'bach-prelude-c-full', 'satie-gymnopedie-1', 'satie-gymnopedie-3', 'satie-gnossienne-1',
+  'burgmuller-arabesque', 'burgmuller-ballade', 'tchaikovsky-wooden-soldiers', 'schumann-foreign-lands', 'clementi-sonatina-36-1',
+  'beethoven-op49-2-2', 'chopin-prelude-4', 'chopin-prelude-6', 'chopin-prelude-20', 'schubert-moment-3', 'bach-invention-1', 'bach-invention-8',
+  'bach-invention-13', 'fur-elise-full', 'beethoven-moonlight-1', 'schumann-traumerei', 'beethoven-pathetique-2', 'brahms-waltz-15',
+  'chopin-prelude-15', 'chopin-nocturne-9-2', 'mozart-k545-1', 'mozart-alla-turca', 'liszt-consolation-3', 'debussy-clair-de-lune', 'rach-prelude-3-2',
+];
+const RAGS = ['joplin-entertainer', 'joplin-maple-leaf', 'joplin-pineapple', 'joplin-easy-winners'];
+
 let cache: Song[] | null = null;
 export function builtinSongs(): Song[] {
   if (!cache) {
@@ -326,30 +339,19 @@ export function builtinSongs(): Song[] {
       if (!d) throw new Error(`Missing score ${id}`);
       return songFromScore(d);
     };
+    const tunes = TUNES.map((f) => f());
     cache = [
       odeToJoy(),
+      ...tunes.filter((x) => x.stars === 1),
       ...songbook(),
+      ...tunes.filter((x) => x.stars > 1),
       amberHour(),
       ...originalSongs().filter((x) => x.category === 'song'),
-      score('schumann-melody'),
-      score('bach-minuet-g'),
-      furElise(),
-      score('schumann-happy-farmer'),
-      score('chopin-prelude-7'),
-      preludeInC(),
-      score('satie-gymnopedie-1'),
-      score('burgmuller-arabesque'),
-      score('clementi-sonatina-36-1'),
-      score('chopin-prelude-4'),
-      score('bach-invention-1'),
-      score('chopin-nocturne-9-2'),
-      score('mozart-k545-1'),
-      score('rach-prelude-3-2'),
+      ...CLASSICAL.map((id) => (id === 'fur-elise' ? furElise() : id === 'prelude-in-c' ? preludeInC() : score(id))),
       score('rach-prelude-film'),
       ...jazzSongs(),
       ...originalSongs().filter((x) => x.category === 'jazz'),
-      score('joplin-entertainer'),
-      score('joplin-maple-leaf'),
+      ...RAGS.map(score),
       hanon1(),
     ];
   }

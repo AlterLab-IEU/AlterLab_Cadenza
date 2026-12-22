@@ -16,6 +16,16 @@ export const TUNING = {
   accelerator: { pass: 0.9, step: 0.05 },
   /** Notes held longer than this (seconds at current speed) score sustain. */
   sustainMin: 0.32,
+  /**
+   * Note length. A note written `min` seconds or longer (at full tempo, and no further than the hand's next note) has
+   * to be held for `share` of that; let go earlier it counts for `credit`. Range: min 0.6..1, share 0.5..0.75.
+   */
+  hold: { min: 0.7, share: 0.6, credit: 0.5 },
+  /**
+   * The score's pedalling, reported after a run. A span counts when the pedal was down for `cover` of it and came up
+   * within `lift` seconds of where the harmony changes.
+   */
+  pedal: { cover: 0.6, lift: 0.4 },
   /** Max hit-feedback flashes per second before bursts are thinned (accessibility: 3 per second for big flashes). */
   bigFlashPerSecond: 3,
   /**
