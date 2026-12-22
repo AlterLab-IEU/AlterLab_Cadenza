@@ -1,7 +1,30 @@
 <div align="center">
 
 <p>
-<img src=".github/readme/banner.svg" width="100%" alt="Cadenza, a piano stage by AlterLab. 81 pieces in five levels, 38 lessons, 6 training games, 2 languages. Under the title Hot Cross Buns plays on a staff, and the keys go down with it.">
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src=".github/readme/banner.svg" width="100%" alt="Cadenza, a piano stage by AlterLab. 81 pieces in five levels, 38 lessons, 6 training games, 2 languages. Under the title Hot Cross Buns plays on a staff, and the keys go down with it."></a>
+</p>
+
+<h3>It starts with three notes</h3>
+
+<p><em>Cadenza is a piano learning game for the MIDI keyboard on your desk. Lessons hear what you play.<br>Pieces grow with you, phrase by phrase, under a real engraved score. A band follows your hands.</em></p>
+
+<p>
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src="docs/shots/play-button.svg" height="82" alt="Play it now: in the browser, nothing to install"></a>
+</p>
+
+<p>
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><b>alterlab-ieu.github.io/AlterLab_Cadenza/play</b></a><br>
+Open it in Chrome or Edge, with a MIDI keyboard or the computer keys.
+</p>
+
+<p>
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/">Website</a> ·
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/#film">Launch film</a> ·
+<a href="#a-tour">A tour</a> ·
+<a href="#the-81-pieces">The 81 pieces</a> ·
+<a href="#how-playing-is-judged">How it judges</a> ·
+<a href="https://github.com/AlterLab-IEU/AlterLab_Cadenza/issues">Report a problem</a> ·
+<a href="#download-it-if-you-want">Download</a>
 </p>
 
 <p>
@@ -12,32 +35,11 @@
 <a href="#credits-and-licences"><img src="https://img.shields.io/badge/licence-PolyForm_Noncommercial-646057?style=for-the-badge&labelColor=1B1A17" alt="Licence: PolyForm Noncommercial 1.0.0"></a>
 </p>
 
-<h3>It starts with three notes</h3>
-
-<p><em>Cadenza is a piano learning game for the MIDI keyboard on your desk. Lessons hear what you play.<br>Pieces grow with you, phrase by phrase, under a real engraved score. A band follows your hands.</em></p>
-
-<p>
-<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><b>Play it now »</b></a> ·
-<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/">Website</a> ·
-<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/#film">Launch film</a> ·
-<a href="#run-it">Run it yourself</a> ·
-<a href="#a-tour">A tour</a> ·
-<a href="#the-81-pieces">The 81 pieces</a> ·
-<a href="#how-playing-is-judged">How it judges</a> ·
-<a href="https://github.com/AlterLab-IEU/AlterLab_Cadenza/issues">Report a problem</a>
-</p>
-
-<p>
-<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src=".github/readme/key-play.svg" height="58" alt="Play it now: in the browser, nothing to install"></a>
-&nbsp;&nbsp;
-<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/#film"><img src=".github/readme/key-film.svg" height="58" alt="Watch the film: one minute, with sound"></a>
-</p>
-
 <br>
 
-<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/#film"><img src=".github/readme/film.webp" width="100%" alt="A silent loop from the launch film: the Minuet in G as a lesson and on the note highway, Mozart, the library, today's practice, a training game, a result."></a>
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src=".github/readme/film.webp" width="100%" alt="A silent loop from the launch film: the Minuet in G as a lesson and on the note highway, Mozart, the library, today's practice, a training game, a result."></a>
 
-<sub>A silent loop from the launch film. <a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/#film">The film</a> has sound: Rachmaninoff, Petzold, Schumann, Beethoven, Mozart and Debussy, all played by the app.</sub>
+<sub>Press the picture to play. It is a silent loop from the launch film. <a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/#film">The film</a> has sound: Rachmaninoff, Petzold, Schumann, Beethoven, Mozart and Debussy, all played by the app.</sub>
 
 <hr>
 
@@ -55,22 +57,22 @@
 <table>
 <tr>
 <td align="center" valign="top" width="25%">
-<img src=".github/readme/tab-lessons.svg" width="170" alt="Lessons">
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src=".github/readme/tab-lessons.svg" width="170" alt="Lessons"></a>
 <br><br>
 38 of them, tunes first. The first one ends with a tune on three black keys.
 </td>
 <td align="center" valign="top" width="25%">
-<img src=".github/readme/tab-pieces.svg" width="170" alt="Pieces">
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src=".github/readme/tab-pieces.svg" width="170" alt="Pieces"></a>
 <br><br>
 81, from Hot Cross Buns to Rachmaninoff. Import any MIDI file for more.
 </td>
 <td align="center" valign="top" width="25%">
-<img src=".github/readme/tab-session.svg" width="170" alt="Session">
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src=".github/readme/tab-session.svg" width="170" alt="Session"></a>
 <br><br>
 Improvise with a band that changes chord when you do and listens to how loud you play.
 </td>
 <td align="center" valign="top" width="25%">
-<img src=".github/readme/tab-training.svg" width="170" alt="Training">
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src=".github/readme/tab-training.svg" width="170" alt="Training"></a>
 <br><br>
 Six short games for reading, chords, ear, touch, scales and two hands at once.
 </td>
@@ -82,7 +84,8 @@ Six short games for reading, chords, ear, touch, scales and two hands at once.
 
 ## Contents
 
-- [Run it](#run-it)
+- [Play it](#play-it)
+- [Download it, if you want](#download-it-if-you-want)
 - [A tour](#a-tour)
 - [The 81 pieces](#the-81-pieces)
 - [How playing is judged](#how-playing-is-judged)
@@ -96,11 +99,39 @@ Six short games for reading, chords, ear, touch, scales and two hands at once.
 
 <br>
 
-## Run it
+## Play it
 
-**In the browser.** Open **[the game](https://alterlab-ieu.github.io/AlterLab_Cadenza/play/)** in Chrome or Edge, plug in a keyboard and allow MIDI. There is nothing to install; the first visit loads about 7 MB. Your progress stays in that browser.
+**[Open the game »](https://alterlab-ieu.github.io/AlterLab_Cadenza/play/)** There is nothing to download, install or sign up for.
 
-**On your own computer.** You need [Node](https://nodejs.org) 22.12 or later, [pnpm](https://pnpm.io/installation), and Chrome or Edge. A USB MIDI keyboard is the point of it, but the computer keys play too.
+1. **Open it in Chrome or Edge,** on a laptop or a desktop. The first visit loads about 11 MB, most of it the piano.
+2. **Lift the fallboard.** Choose it on the first page and allow MIDI, or choose *Use computer keys* and connect a keyboard later under *Settings*.
+3. **Calibrate once.** Play along with a click, so that what you hear and what is judged agree. Home reminds you until you have.
+4. **Open today's practice.** On the first day it is the first lesson and nothing else.
+
+Your progress stays in that browser, on that computer. A [backup](#your-data) moves it to another one.
+
+> [!TIP]
+> If the MIDI port is busy, close any other app that uses the keyboard and try again. On an Oxygen 61, turn **Smart Chord** and **Smart Scale** off: they add notes, and the judge hears what the keyboard sends.
+
+<br>
+
+## Download it, if you want
+
+You do not need this to play. It is for playing without the internet, or for changing the game.
+
+1. Install [Node](https://nodejs.org) 22.12 or later and [pnpm](https://pnpm.io/installation).
+2. [Download the ZIP](https://github.com/AlterLab-IEU/AlterLab_Cadenza/archive/refs/heads/main.zip) (22 MB) and unpack it, or clone the repository.
+3. Open `start-cadenza.bat` on Windows or `start-cadenza.command` on a Mac. The first start fetches the piano recordings and builds the game; then it opens in Chrome at `http://localhost:5230`. Close the window to stop it.
+
+The downloaded game keeps its own progress, separate from the one online.
+
+> [!NOTE]
+> Your computer may stop a launcher that came in a ZIP the first time. **Windows:** choose *More info*, then *Run anyway*. **macOS:** allow it under *System Settings, Privacy & Security*, or run `bash start-cadenza.command`.
+
+<details>
+<summary><b>From a terminal, and to work on it</b></summary>
+
+<br>
 
 ```bash
 git clone https://github.com/AlterLab-IEU/AlterLab_Cadenza
@@ -110,23 +141,14 @@ pnpm run setup          # fetches the piano recordings, which are not in the rep
 pnpm play               # builds it and serves it at http://localhost:5230
 ```
 
-After the clone, these do the rest for you:
-
 | | Windows | macOS and Linux |
 |---|---|---|
-| **To play.** Builds the game and opens the built copy in Chrome. The page does not reload when files in the folder change. Close the window to stop it. | `start-cadenza.bat` | `start-cadenza.command` (double-click it in Finder) |
+| **To play.** The built copy. The page does not reload when files in the folder change. | `start-cadenza.bat` | `./start-cadenza.command` |
 | **To work on it.** The Vite dev server with hot reload. Every saved edit reloads the page, so do not practise on this one. | `dev-cadenza.bat` | `./start-cadenza.command dev` |
 
 Both use the same address on purpose: saved progress belongs to the address, so it is the same in both. Run one at a time.
 
-1. **Lift the fallboard.** Choose it on the first page and allow MIDI, or choose *Use computer keys* and connect a keyboard later under *Settings*.
-2. **Calibrate once.** Play along with a click, so that what you hear and what is judged agree. Home reminds you until you have.
-3. **Open today's practice.** On the first day it is the first lesson and nothing else.
-
-> [!TIP]
-> **macOS:** if you downloaded a ZIP instead of cloning, macOS stops the launcher the first time. Allow it under *System Settings, Privacy & Security*, or run `bash start-cadenza.command`.
->
-> If the MIDI port is busy, close any other app that uses the keyboard and try again. On an Oxygen 61, turn **Smart Chord** and **Smart Scale** off: they add notes, and the judge hears what the keyboard sends.
+</details>
 
 <br>
 
