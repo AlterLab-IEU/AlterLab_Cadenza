@@ -9,7 +9,7 @@
 <p><em>Cadenza is a piano learning game for the MIDI keyboard on your desk. Lessons hear what you play.<br>Pieces grow with you, phrase by phrase, under a real engraved score. A band follows your hands.</em></p>
 
 <p>
-<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src="docs/shots/play-button.svg" height="82" alt="Play it now: in the browser, nothing to install"></a>
+<a href="https://alterlab-ieu.github.io/AlterLab_Cadenza/play/"><img src="docs/shots/play-button.svg" width="353" alt="Play it now: in the browser, nothing to install"></a>
 </p>
 
 <p>
