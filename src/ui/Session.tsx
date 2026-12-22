@@ -206,7 +206,7 @@ export function SessionSetup() {
                 <button key={m} aria-pressed={cfg.marks === m} onClick={() => set({ marks: m })}>{t(MARK_NAMES[m])}</button>
               ))}
             </div>
-            <span className="hint">{t('Every key of the scale is marked in ink, the tonic filled; a blue rule marks the notes of the band’s chord.')}</span>
+            <span className="hint">{cfg.marks === 'wash' ? t('Every key of the scale is blue: deeper for the notes of the band’s chord, deepest for the tonic.') : t('Every key of the scale is marked in ink, the tonic filled; a blue rule marks the notes of the band’s chord.')}</span>
           </div>
           <div className="field">
             <span className="label">{t('Groove')}</span>

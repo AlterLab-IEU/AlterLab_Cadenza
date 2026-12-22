@@ -175,6 +175,19 @@ describe('the computer keyboard and MIDI devices', () => {
     expect(pedal).toEqual([true, false, true, false]);
   });
 
+  it('Command on a Mac releases what is held, because the key-up never comes', () => {
+    const hub = new InputHub();
+    const ls = keys(hub);
+    const notes: string[] = [];
+    hub.onNote((e) => void notes.push(`${e.midi}${e.on ? '+' : '-'}`));
+    const key = (code: string, k: string, metaKey = false) => ({ code, key: k, repeat: false, ctrlKey: false, metaKey, shiftKey: false, altKey: false, target: { tagName: 'BODY' }, timeStamp: 0, preventDefault: () => {} });
+    ls.keydown(key('KeyA', 'a'));
+    ls.keydown(key('MetaLeft', 'Meta', true));
+    expect(notes).toEqual(['60+', '60-']);
+    ls.keydown(key('KeyD', 'd', true));
+    expect(notes).toHaveLength(2);
+  });
+
   it('a keyboard that is unplugged releases its notes and its pedal, and says so', async () => {
     const input = { id: 'ox', name: 'Oxygen 61', manufacturer: 'M-Audio', state: 'connected', onmidimessage: null as ((e: unknown) => void) | null };
     const access = { inputs: new Map([[input.id, input]]), onstatechange: null as (() => void) | null };

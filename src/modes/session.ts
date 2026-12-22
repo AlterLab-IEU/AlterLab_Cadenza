@@ -14,7 +14,7 @@ import { PALETTE } from '../core/palette';
 import { Ribbon } from '../game/ribbon';
 import { SessionBrain, type BandState } from './sessionBrain';
 import { GROOVES, type GrooveId } from '../audio/grooves';
-import { SCALES, pc, respell, type ChordSym, type RootSpeller, type ScaleId } from '../music/theory';
+import { SCALES, isBlack, pc, respell, type ChordSym, type RootSpeller, type ScaleId } from '../music/theory';
 import { keyForScale, keySpeller, scaleTonicName } from '../music/keys';
 import { scaleNotes, type MarkMode, type ScaleNote } from '../music/scaleMarks';
 import type { KeyMark } from '../stage/keyboard3d';
@@ -61,6 +61,17 @@ export function rememberSession(p: Partial<SessionConfig>): void {
 }
 
 export const MARK_ORDER: MarkMode[] = ['names', 'degrees', 'wash'];
+
+/** "Colour only": how much blue goes on a white key, on a sharp, and up the lane, by what the note is. */
+const WASH = {
+  scale: { white: 0.3, black: 0.5, lane: 0.07 },
+  chord: { white: 0.54, black: 0.74, lane: 0.13 },
+  tonic: { white: 0.84, black: 0.95, lane: 0.2 },
+};
+/** The same blue, lighter: on an inked sharp the pencil's own blue all but disappears. */
+const WASH_BLACK = '#6f97dd';
+/** A key you hold, over that wash: past the tonic's blue on a white key, near white on a sharp. */
+const WASH_HELD = { white: '#16305e', black: '#d5e2fa' };
 
 export const DEFAULT_SESSION: SessionConfig = {
   key: 9,
@@ -204,7 +215,7 @@ export class SessionController implements ModeController {
   private hudAt = 0;
   private muted = false;
   private recent: { perf: number; midi: number }[] = [];
-  private colors: { inScale: [number, number, number]; out: [number, number, number]; root: [number, number, number]; chord: [number, number, number]; scale: [number, number, number] };
+  private colors: { inScale: [number, number, number]; out: [number, number, number]; root: [number, number, number]; chord: [number, number, number]; scale: [number, number, number]; washBlack: [number, number, number]; heldWhite: [number, number, number]; heldBlack: [number, number, number] };
   private bar = 0;
   private beat = 0;
   private barIndexNow = 0;
@@ -258,7 +269,7 @@ export class SessionController implements ModeController {
     const s = settings.get();
     // On the keys the scale is ink, the tonic filled; what you hold and the band's chord are blue pencil. Red is kept
     // for a mistake, and there are none in a jam: a key outside the scale is graphite.
-    this.colors = { inScale: linRgb(s.rightColor, 1), out: linRgb(PALETTE.graphite, 1), root: linRgb(PALETTE.ink, 1), chord: linRgb(PALETTE.blue, 1), scale: linRgb(PALETTE.ink, 1) };
+    this.colors = { inScale: linRgb(s.rightColor, 1), out: linRgb(PALETTE.graphite, 1), root: linRgb(PALETTE.ink, 1), chord: linRgb(PALETTE.blue, 1), scale: linRgb(PALETTE.ink, 1), washBlack: linRgb(WASH_BLACK, 1), heldWhite: linRgb(WASH_HELD.white, 1), heldBlack: linRgb(WASH_HELD.black, 1) };
     ctx.band.onHit = (part, when, v) => this.bandQueue.push({ at: when, part, v });
     ctx.stage.env.showBand(true);
     ctx.stage.setCameraMode('session');
@@ -584,7 +595,8 @@ export class SessionController implements ModeController {
 
     // The scale lives on the keys and the lanes, in ink: every key of it lightly hatched and ringed
     // with its name or degree, the tonic filled. The band's chord is underlined in blue pencil (the safest places to
-    // land) and washes its lanes blue; a key you hold is blue pencil in the scale and graphite outside it.
+    // land) and washes its lanes blue; a key you hold is blue pencil in the scale and graphite outside it. With the
+    // names off ("Colour only") the keys of the scale are washed blue instead.
     const L = stage.layout;
     const set = this.brain.scalePcs;
     const rootPc = pc(this.brain.cfg.key);
@@ -599,15 +611,27 @@ export class SessionController implements ModeController {
       if (tones.has(p)) stage.highway.setLane(k.midi, bl[0], bl[1], bl[2], 0.1);
       if (!note) continue;
       const tonic = p === rootPc;
+      if (this.marks === 'wash') {
+        // no names: the key itself is coloured. Pale blue for the scale, deeper for the chord of the moment, deepest
+        // for the tonic; a sharp needs more of it to show over the ink.
+        const depth = tonic ? WASH.tonic : tones.has(p) ? WASH.chord : WASH.scale;
+        const c = k.black ? this.colors.washBlack : bl;
+        stage.keyboard.tint(k.midi, c[0], c[1], c[2], k.black ? depth.black : depth.white, true);
+        stage.highway.setLane(k.midi, bl[0], bl[1], bl[2], depth.lane);
+        continue;
+      }
       stage.highway.setLane(k.midi, mark[0], mark[1], mark[2], tonic ? 0.12 : 0.05);
       stage.keyboard.tint(k.midi, mark[0], mark[1], mark[2], tonic ? 0.5 : 0.22);
-      if (this.marks !== 'wash') marks.push({ midi: k.midi, text: this.marks === 'names' ? note.name : note.degree, style: tonic ? 'tonic' : 'scale', inChord: tones.has(p) });
+      marks.push({ midi: k.midi, text: this.marks === 'names' ? note.name : note.degree, style: tonic ? 'tonic' : 'scale', inChord: tones.has(p) });
     }
     stage.keyboard.setMarks(marks);
     for (const [m, vel] of this.ctx.input.held) {
       if (!L.inRange(m)) continue;
       const c = set.has(pc(m)) ? bl : this.colors.out;
-      stage.keyboard.tint(m, c[0], c[1], c[2], 1);
+      if (this.marks === 'wash' && c === bl) {
+        const h = isBlack(m) ? this.colors.heldBlack : this.colors.heldWhite;
+        stage.keyboard.tint(m, h[0], h[1], h[2], 1, true);
+      } else stage.keyboard.tint(m, c[0], c[1], c[2], 1);
       stage.highway.setLane(m, c[0], c[1], c[2], 0.5 + 0.5 * (vel / 127));
     }
 

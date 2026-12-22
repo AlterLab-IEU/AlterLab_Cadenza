@@ -41,10 +41,14 @@ function jamRig() {
   const r = rig();
   const marks: (KeyMark[] | null)[] = [];
   const tints = new Map<number, number>();
+  const washes = new Map<number, string>();
   const keys = Array.from({ length: 25 }, (_, i) => ({ midi: 48 + i, black: [1, 3, 6, 8, 10].includes((48 + i) % 12), x: i }));
   const layout = { keys, inRange: () => true, x: () => 0, laneWidth: () => 1, width: 25 };
   const keyboard = {
-    tint: (m: number, _r: number, _g: number, _b: number, a: number) => void tints.set(m, Math.max(tints.get(m) ?? 0, a)),
+    tint: (m: number, r: number, _g: number, b: number, a: number, wash = false) => {
+      tints.set(m, Math.max(tints.get(m) ?? 0, a));
+      if (wash) washes.set(m, b > r * 2 ? 'blue' : 'other');
+    },
     setMarks: (l: KeyMark[] | null) => void marks.push(l),
   };
   const stage = new Proxy(sink<GameCtx['stage']>(), {
@@ -55,7 +59,7 @@ function jamRig() {
     get: (t, k) => (k === 'scheduleBeat' ? (p: { start: number }) => void beats.push(p.start) : (Reflect.get(t, k) as unknown)),
   });
   const ctx = { ...r.ctx, stage, band } as GameCtx;
-  return { ctx, held: r.held, marks, tints, beats };
+  return { ctx, held: r.held, marks, tints, washes, beats };
 }
 
 type Peek = { schedule(): void };
@@ -107,6 +111,26 @@ describe('the scale on the keys', () => {
     expect(j.tints.get(52)).toBeGreaterThan(0);
     expect(j.ctl.cycleMarks()).toBe('names');
     j.ctl.dispose();
+  });
+
+  it('with the names off, washes the scale blue: the chord deeper, the tonic deepest, a held key over them', () => {
+    const j = jam({ marks: 'wash' });
+    j.run(0.2);
+    // A minor pentatonic over Am: D is only in the scale, C is in the chord, A is the tonic
+    expect([...j.washes.keys()].sort((a, b) => a - b)).toEqual([48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72]);
+    expect(new Set(j.washes.values())).toEqual(new Set(['blue']));
+    const [scale, chord, tonic] = [50, 60, 57].map((m) => j.tints.get(m) ?? 0);
+    expect(scale).toBeGreaterThan(0.2);
+    expect(chord).toBeGreaterThan(scale + 0.15);
+    expect(tonic).toBeGreaterThan(chord + 0.15);
+    j.ctl.dispose();
+    const sharps = jam({ marks: 'wash', key: 6, scale: 'major' });
+    sharps.held.set(66, 100);
+    sharps.run(0.2);
+    // a tonic on a sharp still leaves room for the key to darken when it is held
+    expect(sharps.tints.get(54)).toBeLessThan(1);
+    expect(sharps.tints.get(66)).toBe(1);
+    sharps.ctl.dispose();
   });
 
   it('marks a held key in blue pencil in the scale and in graphite outside it, over the scale shading', () => {

@@ -257,3 +257,17 @@ describe('Scale Runner', () => {
     expect(arcadeBest('scalerunner')).toBe(res.bestBpm);
   });
 });
+
+describe('chord names', () => {
+  const heard = (id: string, until: number): Set<string> => {
+    const names = new Set<string>();
+    const r = start(baseCfg(builtinSongs().find((s) => s.id === id)!));
+    play(r, { maxSeconds: until, onFrame: () => { const c = learnHud.get().chord; if (c) names.add(c); } });
+    return names;
+  };
+
+  it('are shown for a piece that has a chord chart, and never guessed for one that has not', () => {
+    expect(heard('ode-to-joy', 12)).toContain('C');
+    expect(heard('mozart-alla-turca', 12).size).toBe(0);
+  });
+});

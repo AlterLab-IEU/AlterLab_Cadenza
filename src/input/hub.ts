@@ -243,9 +243,11 @@ export class InputHub {
     this.noteFns.forEach((f) => f(ev));
   }
 
-  /** Computer keyboard: A row = white keys from C4, Q row = black keys; Z / X shift octaves; Shift = loud, Alt = soft. */
+  /** Computer keyboard: A row = white keys from C4, Q row = black keys; Z / X shift octaves; Shift = loud, Alt (Option) = soft. */
   attachKeyboard(target: Window): void {
     target.addEventListener('keydown', (e) => {
+      // macOS sends no key-up for a key let go while Command is down: without this the note would hang
+      if (e.key === 'Meta') this.letGo();
       if (!this.keyboardEnabled || e.repeat || e.ctrlKey || e.metaKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA')) return;
@@ -282,13 +284,16 @@ export class InputHub {
       this.keysDown.delete(e.code);
       this.emitNote(midi, 0, e.timeStamp, 'keys');
     });
-    target.addEventListener('blur', () => {
-      for (const midi of this.keysDown.values()) this.emitNote(midi, 0, performance.now(), 'keys');
-      this.keysDown.clear();
-      if (this.tabDown) {
-        this.tabDown = false;
-        this.setPedal(false, performance.now());
-      }
-    });
+    target.addEventListener('blur', () => this.letGo());
+  }
+
+  /** Release every note and the pedal held on the computer keyboard. */
+  private letGo(): void {
+    for (const midi of this.keysDown.values()) this.emitNote(midi, 0, performance.now(), 'keys');
+    this.keysDown.clear();
+    if (this.tabDown) {
+      this.tabDown = false;
+      this.setPedal(false, performance.now());
+    }
   }
 }

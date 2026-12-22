@@ -94,7 +94,7 @@ function useShortcuts() {
         } else if (e.code === 'KeyN' && !e.repeat) {
           const m = s.cycleMarks();
           rememberSession({ marks: m });
-          g.toast(t(m === 'names' ? 'The keys show note names' : m === 'degrees' ? 'The keys show scale degrees' : 'The keys show the scale without names'));
+          g.toast(t(m === 'names' ? 'The keys show note names' : m === 'degrees' ? 'The keys show scale degrees' : 'The keys show the scale in colour'));
         } else if (/^Digit[1-7]$/.test(e.code) && !e.repeat) {
           const id = LEAD_ORDER[Number(e.code.slice(5)) - 1];
           s.setInstrument(id);

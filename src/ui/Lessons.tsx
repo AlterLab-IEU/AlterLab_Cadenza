@@ -1,6 +1,7 @@
 // The course: a contents page (parts, lessons, what you have finished, the words used) and the lesson view, one
 // step at a time with its figure and a task the keyboard answers.
 
+import { softKey } from '../core/device';
 import { t } from '../core/i18n';
 import { useEffect, useState } from 'react';
 import { useStore } from '../core/store';
@@ -86,7 +87,7 @@ export function LessonsMenu() {
           <div className="panel note">
             <div className="eyebrow">{t('Before you start')}</div>
             <p>{t('Connect your MIDI keyboard and allow MIDI when Chrome asks. The keyboards drawn in the lessons can be clicked too.')}</p>
-            <p>{t('No keyboard? The computer keys play: A is middle C, the row A to K the white keys, W E T Y U the black keys. Z and X move an octave. Hold Alt to play softly, Shift to play loud.')}</p>
+            <p>{t('No keyboard? The computer keys play: A is middle C, the row A to K the white keys, W E T Y U the black keys. Z and X move an octave. Hold {key} to play softly, Shift to play loud.', { key: softKey() })}</p>
             <p>{t('Press the sustain pedal, Enter or → to turn the page once a step is done.')}</p>
           </div>
           <div className="panel glossary">

@@ -26,6 +26,7 @@ const INK_FRAG = /* glsl */ `
   uniform vec3 uPaper;
   uniform vec3 uTint;
   uniform float uTintAmt;
+  uniform float uWash;
   uniform float uBlack;
   uniform float uFrontHatch;
   uniform float uLine;
@@ -65,7 +66,8 @@ const INK_FRAG = /* glsl */ `
     if (uTintAmt > 0.001) {
       float cross = max(hat, mix(0.24, lineAA(abs(fract(hb) - 0.5), 0.12), hk));
       float top = step(0.5, vN.y);
-      float shade = uBlack > 0.5 ? 0.55 : (0.18 + 0.62 * cross);
+      // a pencil hatch for a key held or asked for; a flat wash, no hatch, for the keys of a scale
+      float shade = mix(uBlack > 0.5 ? 0.55 : (0.18 + 0.62 * cross), 1.0, uWash);
       col = mix(col, uTint, uTintAmt * shade * mix(0.6, 1.0, top));
     }
     col = mix(col, uInk, outline);
@@ -92,6 +94,7 @@ export function inkMaterial(o: InkOpts): THREE.ShaderMaterial {
       uPaper: { value: new THREE.Color(PALETTE.paperBright) },
       uTint: { value: new THREE.Color(0, 0, 0) },
       uTintAmt: { value: 0 },
+      uWash: { value: 0 },
       uBlack: { value: o.black ? 1 : 0 },
       uFrontHatch: { value: o.frontHatch ?? 0 },
       uLine: { value: o.line ?? 0.016 },
@@ -114,6 +117,9 @@ interface Key {
   tintAmt: number;
   tintTarget: THREE.Color;
   tintTargetAmt: number;
+  /** 0 a pencil hatch, 1 a flat wash; and what was asked for this frame. */
+  wash: number;
+  washTarget: number;
   /** The printed name on a white key (labels setting), hidden while a mark sits there. */
   label?: THREE.Mesh;
 }
@@ -268,7 +274,7 @@ export class Keyboard3D {
         labelMesh = plane;
       }
       this.group.add(pivot);
-      this.keys.set(k.midi, { midi: k.midi, black: k.black, pivot, mat, press: 0, pressed: false, tint: new THREE.Color(0, 0, 0), tintAmt: 0, tintTarget: new THREE.Color(0, 0, 0), tintTargetAmt: 0, label: labelMesh });
+      this.keys.set(k.midi, { midi: k.midi, black: k.black, pivot, mat, press: 0, pressed: false, tint: new THREE.Color(0, 0, 0), tintAmt: 0, tintTarget: new THREE.Color(0, 0, 0), tintTargetAmt: 0, wash: 0, washTarget: 0, label: labelMesh });
     }
     // the keys are new: put the marks back on them
     for (const mesh of this.markMeshes.values()) (mesh.material as THREE.Material).dispose();
@@ -323,6 +329,12 @@ export class Keyboard3D {
     }
   }
 
+  /** The shading asked for on a key this frame (for QA). */
+  tintOf(midi: number): { amt: number; wash: boolean; color: string } | null {
+    const k = this.keys.get(midi);
+    return k ? { amt: k.tintTargetAmt, wash: k.washTarget === 1, color: k.tintTarget.getHexString() } : null;
+  }
+
   /** The marks printed now (for QA): key, text and style. */
   markedKeys(): { midi: number; text: string; style: string; inChord: boolean }[] {
     return this.marks.filter((m) => this.markMeshes.has(m.midi)).map((m) => ({ midi: m.midi, text: m.text, style: m.style, inChord: !!m.inChord }));
@@ -343,13 +355,14 @@ export class Keyboard3D {
 
   /**
    * Ask for shading on a key this frame; the strongest request wins. Dark (ink) colours shade in graphite, any
-   * other colour (red for a wrong key) is drawn as that pencil.
+   * other colour (red for a wrong key) is drawn as that pencil. `wash` lays the colour as given, flat instead of hatched.
    */
-  tint(midi: number, r: number, g: number, b: number, amt: number): void {
+  tint(midi: number, r: number, g: number, b: number, amt: number, wash = false): void {
     const k = this.keys.get(midi);
     if (!k || amt <= k.tintTargetAmt) return;
+    k.washTarget = wash ? 1 : 0;
     const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    if (lum < 0.05 && r < 0.3) k.tintTarget.copy(GRAPHITE);
+    if (!wash && lum < 0.05 && r < 0.3) k.tintTarget.copy(GRAPHITE);
     else k.tintTarget.setRGB(r, g, b);
     k.tintTargetAmt = amt;
   }
@@ -366,12 +379,15 @@ export class Keyboard3D {
       if (k.pressed && k.tintTargetAmt < 0.85) {
         k.tintTarget.copy(BLUE);
         k.tintTargetAmt = 0.85;
+        k.washTarget = 0;
       }
       k.tint.lerp(k.tintTarget, kt);
       k.tintAmt += (k.tintTargetAmt - k.tintAmt) * kt;
       const u = k.mat.uniforms;
       (u.uTint.value as THREE.Color).copy(k.tint);
       u.uTintAmt.value = Math.min(1, k.tintAmt);
+      k.wash += (k.washTarget - k.wash) * kt;
+      u.uWash.value = k.wash;
     }
   }
 

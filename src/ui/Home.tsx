@@ -46,7 +46,7 @@ export function Boot() {
           <div className="hint" role="alert">{t('Audio could not start. Allow sound in your browser, then try again.')}</div>
         ) : (
           <>
-            <div className="hint">{t('Connect a MIDI piano and allow access when prompted.')}</div>
+            <div className="hint">{'requestMIDIAccess' in navigator ? t('Connect a MIDI piano and allow access when prompted.') : t('This browser has no Web MIDI. Use Chrome or Edge.')}</div>
             <button className="btn small" disabled={booting} onClick={() => start(false)}>{t('Use computer keys')}</button>
           </>
         )}

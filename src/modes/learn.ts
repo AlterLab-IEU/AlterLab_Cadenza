@@ -1370,7 +1370,8 @@ export class LearnController implements ModeController {
       if (u < s + look * 0.9) stage.marks.push(PEDAL_UP, x, 0.45, -(u - s) * v, 1.2, Math.min(1, (look * v * 0.9 - (u - s) * v) / 10));
     }
 
-    // chord symbols ride above their chords where a player reads by them: over a band, from a chart, or with the staff off
+    // Chord names, over the notes and beside the title, where a player reads by them: over a band, from a chart, or
+    // with the staff off. Elsewhere they are a guess from the notes, and a passing note can make it wrong.
     const symbols = !!this.song.backing || !!this.song.chart || !settings.get().staff;
     const labels = this.song.chordLabels;
     this.chordIdx = lowerBound(labels, s - 0.5, (l) => l.t);
@@ -1388,7 +1389,7 @@ export class LearnController implements ModeController {
       if (z > 0.5) continue;
       const fade = Math.min(1, (look * v * 0.8 + z) / 8);
       if (symbols) stage.labels.push(lab.name, sx / ids.length, 2.0, z, 1.0, fade);
-      if (current === null && lab.t >= s - 0.3) current = lab.name;
+      if (symbols && current === null && lab.t >= s - 0.3) current = lab.name;
       shown++;
     }
 
