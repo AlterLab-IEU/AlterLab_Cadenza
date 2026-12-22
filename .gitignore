@@ -21,3 +21,12 @@ _backup/
 
 Claude outputs/
 PROJECT_STATE.md
+dist-site/
+film/launch/audio/
+film/launch/takes/
+film/launch/scenes/
+film/launch/test/
+film/launch/*.mp4
+film/launch/*.mid
+__pycache__/
+film/job-*

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadenza, a piano stage by AlterLab</title>
+<meta name="description" content="A piano learning game for a MIDI keyboard. 38 lessons, 81 pieces on an engraved staff and a note highway, a band that follows your hands, six training games. In English and Turkish.">
+<meta property="og:title" content="Cadenza, a piano stage by AlterLab">
+<meta property="og:description" content="It starts with three notes. A piano learning game for a MIDI keyboard: 38 lessons, 81 pieces, a band that follows you.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="shots/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F6F2E9">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/eb-garamond-latin-wght-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#film">Skip to the film</a>
+
+<header class="hero" id="top">
+  <nav class="bar" aria-label="Page">
+    <a class="lab" href="https://github.com/AlterLab-IEU">AlterLab</a>
+    <div class="links">
+      <a href="#film">Film</a><a href="#stage">The stage</a><a href="#course">Lessons</a><a href="#catalogue">Pieces</a><a href="#run">Run it</a>
+      <a class="gh" href="https://github.com/AlterLab-IEU/AlterLab_Cadenza">GitHub</a>
+    </div>
+  </nav>
+  <div class="title">
+    <h1>Cadenza</h1>
+    <div class="pitch">
+      <p>A piano learning game for the MIDI keyboard on your desk. Lessons that hear what you play, 81 pieces with the score above the notes, and a band that follows your hands.</p>
+      <p class="go"><a class="btn solid" href="play/" data-play hidden>Play in the browser</a><a class="btn" href="#run" data-local>Run it</a><a class="btn" href="#film">Watch the film</a></p>
+    </div>
+  </div>
+  <section class="play" aria-label="Playable demo: Hot Cross Buns">
+    <div class="say">
+      <p id="say" aria-live="polite">It starts with three notes. Play them.</p>
+      <p class="tools"><button type="button" id="hear">Hear it</button><button type="button" id="midi">Use my MIDI keyboard</button></p>
+    </div>
+    <svg id="staff" role="img" aria-label="Hot Cross Buns, engraved. The next note is marked."></svg>
+    <div id="keys" tabindex="0" role="group" aria-label="Piano keyboard. The keys A to K on your computer play C to C, W E T Y U the black keys."></div>
+  </section>
+</header>
+
+<main>
+<section class="film" id="film">
+  <div class="wrap">
+    <video controls preload="none" playsinline poster="shots/film-poster.jpg" width="1920" height="1080"><source src="film/cadenza-launch.mp4" type="video/mp4"></video>
+    <p class="cap">The launch film, just under a minute. Rachmaninoff, Petzold, Schumann, Beethoven, Mozart and Debussy, all played by the app; every cut falls on a beat.</p>
+  </div>
+</section>
+
+<section class="wrap" id="stage">
+  <header class="sec"><h2>The stage, annotated</h2><p>Notes travel to the keys down one lane each. Above them runs the score, engraved from the same notes, so you learn to read while you play.</p></header>
+  <figure class="plate">
+    <div class="marked"><img src="shots/stage.jpg" width="1920" height="1080" alt="The play screen with Für Elise: the engraved score on top, the note highway, the keyboard, the phrase map and the touch meter.">
+      <i style="left:29.6%;top:14.2%">1</i><i style="left:61.6%;top:39%">2</i><i style="left:37.5%;top:36.5%">3</i><i style="left:7%;top:84%">4</i><i style="left:90.6%;top:92.8%">5</i><i style="left:85.6%;top:32.4%">6</i></div>
+    <ol class="notes">
+      <li><b>The score.</b> Beams, rests, ties, second voices, slurs, dynamics, pedal. Notes you have played turn blue.</li>
+      <li><b>The right hand</b> is solid ink, with the finger to use printed beside each note.</li>
+      <li><b>The left hand</b> is an outline in bottle green.</li>
+      <li><b>The phrases.</b> Each has its own level. It adds notes when you get them right and takes some away when you do not.</li>
+      <li><b>Your touch,</b> from <em>pp</em> to <em>ff</em>, against the marking in the score.</li>
+      <li><b>The count.</b> Red means a mistake and nothing else on the page is red.</li>
+    </ol>
+  </figure>
+</section>
+
+<section class="wrap pair" id="practice">
+  <figure><img loading="lazy" src="shots/riff.jpg" width="1920" height="1080" alt="The Riff Repeater panel over Rondo alla Turca, with phrases five and six selected at sixty percent speed."><figcaption><h3>Loop the hard bars</h3><p>The Riff Repeater takes any phrases, slows them down, and speeds up five percent after each clean pass. With <em>note by note</em> on, the music waits for you.</p></figcaption></figure>
+  <figure><img loading="lazy" src="shots/results.jpg" width="1920" height="1080" alt="The result of a run: accuracy, a bar-by-bar strip with the weak bars marked, and the take to play back."><figcaption><h3>Hear what you did</h3><p>The result marks the bars that went wrong; click one to practise it. <em>Play my take</em> plays back exactly what you played, and any take saves as a MIDI file.</p></figcaption></figure>
+</section>
+
+<section class="wrap wide" id="today">
+  <figure class="side"><img loading="lazy" src="shots/home.jpg" width="1920" height="1080" alt="Cadenza's home page: the menu on the left, today's practice, this week and a piece to try on the right."><figcaption><h3>A plan for today</h3><p>Home opens on about a quarter of an hour of practice: a warm-up, the next lesson, the phrase that went worst in the piece you are learning, and a piece due again before it fades. It ticks itself off as you play.</p></figcaption></figure>
+  <figure class="side flip"><img loading="lazy" src="shots/session.jpg" width="1920" height="1080" alt="A session in A minor pentatonic: the scale marked on the keys, the band's chord above."><figcaption><h3>A band that follows you</h3><p>Pick a key and a groove, then play. A chord in the left hand moves the band. Play softly and it thins out, dig in and it builds. The keys of the scale are marked, so you know where to put your hands.</p></figcaption></figure>
+</section>
+
+<section class="wrap" id="training">
+  <header class="sec"><h2>Six games, one skill each</h2><p>A few minutes apiece, for the things that pieces alone teach slowly.</p></header>
+  <div class="games">
+    <figure><img loading="lazy" src="shots/notehunt.jpg" width="1920" height="1080" alt="Note Hunt: cards with a note on a staff slide towards the keyboard."></figure>
+    <table>
+      <tr><th scope="row">Note Hunt</th><td>Reading: a card slides in, find its key before it lands</td></tr>
+      <tr><th scope="row">Chord Siege</th><td>Chord shapes, in any inversion</td></tr>
+      <tr><th scope="row">Echo</th><td>Ear: play back what you hear</td></tr>
+      <tr><th scope="row">Updraft</th><td>Touch: soft flies low, loud flies high</td></tr>
+      <tr><th scope="row">Scale Runner</th><td>Even scales, then faster ones</td></tr>
+      <tr><th scope="row">Tandem</th><td>Two hands that are fine apart and fall apart together, in twelve steps</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="wrap" id="course">
+  <header class="sec"><h2>38 lessons, tunes first</h2><p>The first lesson ends with a tune on three black keys. Reading, rhythm and theory arrive when a tune needs them. Each step listens and moves on when you have played it.</p></header>
+  <figure class="course-shot"><img loading="lazy" src="shots/lesson.jpg" width="1920" height="1080" alt="Lesson five, Two hands: the tune written out as E D C, the next key marked in blue."></figure>
+  <div class="contents" id="contents"></div>
+</section>
+
+<section class="wrap" id="catalogue">
+  <header class="sec"><h2>Thematic catalogue</h2><p>All 81 pieces by how they begin, as the app engraves them. One diamond is a first tune, five is Rachmaninoff.</p></header>
+  <div class="levels" role="tablist" aria-label="Level" id="levels"></div>
+  <ol class="works" id="works"></ol>
+</section>
+
+<section class="wrap judge" id="judging">
+  <header class="sec"><h2>Critical notes</h2><p>How it decides what counts.</p></header>
+  <ol>
+    <li>A note counts when the right key goes down inside its window. A wrong key costs accuracy and the streak.</li>
+    <li>Tempo is part of the result: a clean run at 60% speed is worth 60%.</li>
+    <li>Long notes have to be held. Let go before 60% of the length and the note counts for half; the score shows where.</li>
+    <li>The pedal is reported, not scored: how many changes were clean, how many smeared.</li>
+    <li>In Tandem, two hands land together when they are within 70 ms of each other.</li>
+    <li>A piece too wide for your keyboard is folded into range note by note, and still sounds as written.</li>
+  </ol>
+</section>
+
+<section class="wrap" id="run">
+  <header class="sec"><h2>Run it</h2><p>It runs in the browser, on your own computer. No account, nothing uploaded.</p></header>
+  <p class="here" data-play hidden><a class="btn solid" href="play/">Play in the browser</a> <span>Nothing to install. The first visit loads about 7 MB, then plug in a keyboard and allow MIDI, or use the computer keys. Your progress stays in this browser. To have it on your own computer:</span></p>
+  <div class="steps">
+    <div><b>1</b><h3>Get it</h3><p>Node 22.12 or later and <a href="https://pnpm.io/installation">pnpm</a>.</p><pre><code>git clone https://github.com/AlterLab-IEU/AlterLab_Cadenza
+cd AlterLab_Cadenza
+pnpm install --frozen-lockfile
+pnpm run setup</code></pre><p class="dim">Setup fetches the piano recordings, which are not in the repository.</p></div>
+    <div><b>2</b><h3>Start it</h3><p>On Windows open <code>start-cadenza.bat</code>, on a Mac <code>start-cadenza.command</code>. Or, anywhere:</p><pre><code>pnpm play</code></pre><p class="dim">Then open <code>http://localhost:5230</code> in Chrome or Edge. Safari has no Web MIDI, so only the computer keys play there.</p></div>
+    <div><b>3</b><h3>Plug in</h3><p>Choose <em>Lift the fallboard</em> and allow MIDI. Any USB MIDI keyboard from 25 to 88 keys. Without one, the computer keys play: A is middle C.</p><p class="dim">Do <em>Calibrate</em> once, so that what you hear and what is judged agree.</p></div>
+  </div>
+</section>
+</main>
+
+<footer class="wrap">
+  <p><b>AlterLab</b>, the creative technology lab of the Faculty of Communication, Izmir University of Economics.</p>
+  <p>More from the lab: <a href="https://github.com/AlterLab-IEU/AlterLab_Dekupaj">Dekupaj</a>, <a href="https://github.com/AlterLab-IEU/AlterLab-Academic-Skills">Academic Skills</a>, <a href="https://github.com/AlterLab-IEU/AlterLab_GameForge">GameForge</a>.</p>
+  <p class="dim">Piano: Salamander Grand Piano V3, Alexander Holm, CC BY 3.0. Classical and ragtime scores from the Mutopia Project; every file, its typesetter and its licence is in the <a href="https://github.com/AlterLab-IEU/AlterLab_Cadenza#credits-and-licences">credits</a>. EB Garamond, Inter and Bravura under the SIL Open Font License.</p>
+</footer>
+<script src="catalogue.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

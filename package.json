@@ -11,6 +11,8 @@
     "build": "tsc --noEmit && vite build",
     "build:release": "pnpm test && tsc --noEmit && node scripts/release.mjs",
     "preview:release": "vite preview --outDir dist-release --host localhost --port 5231 --strictPort",
+    "build:site": "pnpm build:release && node scripts/site.mjs",
+    "preview:site": "vite preview --outDir dist-site --host localhost --port 5231 --strictPort",
     "play": "vite build && vite preview --host localhost --port 5230 --strictPort",
     "preview": "vite preview --port 5231 --strictPort",
     "typecheck": "tsc --noEmit",

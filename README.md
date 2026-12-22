@@ -1,92 +1,187 @@
-# Cadenza
+<div align="center">
 
-A piano learning game from AlterLab. Take the course from "where is C" to your first pieces, learn repertoire on a 3D
-note highway whose difficulty grows phrase by phrase, loop the hard bars in the Riff Repeater, play with a band that
-follows your hands, and train reading, chords, ear, touch, scales and the two hands together in six short games. Built for a USB MIDI keyboard
-(developed on an M-Audio Oxygen 61); the computer keyboard works as a fallback.
+<p>
+<img src=".github/readme/banner.svg" width="100%" alt="Cadenza, a piano stage by AlterLab. 81 pieces in five levels, 38 lessons, 6 training games, 2 languages. Under the title Hot Cross Buns plays on a staff, and the keys go down with it.">
+</p>
 
-The game design follows what makes Rocksmith work as a teacher, translated to piano: per-phrase dynamic difficulty
-with hysteresis, a riff repeater with speed and accelerator, a band whose intensity follows your playing, and
-skill-specific mini-games.
+<p>
+<a href="#run-it"><img src="https://img.shields.io/badge/plays_in-Chrome_and_Edge-2F5DA8?style=for-the-badge&labelColor=1B1A17" alt="Plays in Chrome and Edge"></a>
+<a href="#midi-keyboards"><img src="https://img.shields.io/badge/keyboard-USB_MIDI_or_computer_keys-2F5DA8?style=for-the-badge&labelColor=1B1A17" alt="USB MIDI keyboard or computer keys"></a>
+<a href="#a-tour"><img src="https://img.shields.io/badge/language-English_and_Turkish-24584A?style=for-the-badge&labelColor=1B1A17" alt="English and Turkish"></a>
+<a href="#your-data"><img src="https://img.shields.io/badge/data-stays_on_your_computer-24584A?style=for-the-badge&labelColor=1B1A17" alt="Your data stays on your computer"></a>
+</p>
 
-The look is an Urtext edition: paper and ink. The right hand is solid ink, the left an outline in bottle green. Red
-pencil marks mistakes and nothing else; blue marks what went well and what to play next. EB Garamond for words, Inter
-for labels, Bravura for the music. No glow.
+<h3>It starts with three notes</h3>
 
-The interface, the lessons and the notes on every piece are in English and Turkish. The first start follows the
-browser's language; **Settings → Language** changes it.
+<p><em>Cadenza is a piano learning game for the MIDI keyboard on your desk. Lessons hear what you play.<br>Pieces grow with you, phrase by phrase, under a real engraved score. A band follows your hands.</em></p>
 
-## Run
+<p>
+<a href="#run-it"><b>Run it »</b></a> ·
+<a href="docs/film/cadenza-launch.mp4">Launch film</a> ·
+<a href="#a-tour">A tour</a> ·
+<a href="#the-81-pieces">The 81 pieces</a> ·
+<a href="#how-playing-is-judged">How it judges</a> ·
+<a href="https://github.com/AlterLab-IEU/AlterLab_Cadenza/issues">Report a problem</a>
+</p>
+
+<p>
+<a href="docs/film/cadenza-launch.mp4"><img src=".github/readme/key-film.svg" height="58" alt="Watch the film: one minute, with sound"></a>
+&nbsp;&nbsp;
+<a href="#run-it"><img src=".github/readme/key-run.svg" height="58" alt="Play it: Windows, macOS, Linux, in Chrome"></a>
+</p>
+
+<br>
+
+<a href="docs/film/cadenza-launch.mp4"><img src=".github/readme/film.webp" width="100%" alt="A silent loop from the launch film: the Minuet in G as a lesson and on the note highway, Mozart, the library, today's practice, a training game, a result."></a>
+
+<sub>A silent loop from the launch film. <a href="docs/film/cadenza-launch.mp4">The film</a> has sound: Rachmaninoff, Petzold, Schumann, Beethoven, Mozart and Debussy, all played by the app.</sub>
+
+<hr>
+
+<table><tr><td>
+<b>Built by</b> <a href="https://github.com/AlterLab-IEU"><b>AlterLab Creative Technologies Laboratory</b></a>, Izmir University of Economics (IEU), Faculty of Communication
+<br><br>
+<em>Made for beginners who want tunes before theory, and for players who want a band.</em>
+</td></tr></table>
+
+</div>
+
+<br>
+
+<div align="center">
+<table>
+<tr>
+<td align="center" valign="top" width="25%">
+<img src=".github/readme/tab-lessons.svg" width="170" alt="Lessons">
+<br><br>
+38 of them, tunes first. The first one ends with a tune on three black keys.
+</td>
+<td align="center" valign="top" width="25%">
+<img src=".github/readme/tab-pieces.svg" width="170" alt="Pieces">
+<br><br>
+81, from Hot Cross Buns to Rachmaninoff. Import any MIDI file for more.
+</td>
+<td align="center" valign="top" width="25%">
+<img src=".github/readme/tab-session.svg" width="170" alt="Session">
+<br><br>
+Improvise with a band that changes chord when you do and listens to how loud you play.
+</td>
+<td align="center" valign="top" width="25%">
+<img src=".github/readme/tab-training.svg" width="170" alt="Training">
+<br><br>
+Six short games for reading, chords, ear, touch, scales and two hands at once.
+</td>
+</tr>
+</table>
+</div>
+
+<br>
+
+## Contents
+
+- [Run it](#run-it)
+- [A tour](#a-tour)
+- [The 81 pieces](#the-81-pieces)
+- [How playing is judged](#how-playing-is-judged)
+- [Controls](#controls)
+- [MIDI keyboards](#midi-keyboards)
+- [Your data](#your-data)
+- [Known limitations](#known-limitations)
+- [For developers](#for-developers)
+- [Sister projects](#sister-projects)
+- [Credits and licences](#credits-and-licences)
+
+<br>
+
+## Run it
+
+You need [Node](https://nodejs.org) 22.12 or later, [pnpm](https://pnpm.io/installation), and Chrome or Edge. A USB MIDI keyboard is the point of it, but the computer keys play too.
+
+```bash
+git clone https://github.com/AlterLab-IEU/AlterLab_Cadenza
+cd AlterLab_Cadenza
+pnpm install --frozen-lockfile
+pnpm run setup          # fetches the piano recordings, which are not in the repository
+pnpm play               # builds it and serves it at http://localhost:5230
+```
+
+After the clone, these do the rest for you:
+
+| | Windows | macOS and Linux |
+|---|---|---|
+| **To play.** Builds the game and opens the built copy in Chrome. The page does not reload when files in the folder change. Close the window to stop it. | `start-cadenza.bat` | `start-cadenza.command` (double-click it in Finder) |
+| **To work on it.** The Vite dev server with hot reload. Every saved edit reloads the page, so do not practise on this one. | `dev-cadenza.bat` | `./start-cadenza.command dev` |
+
+Both use the same address on purpose: saved progress belongs to the address, so it is the same in both. Run one at a time.
+
+1. **Lift the fallboard.** Choose it on the first page and allow MIDI, or choose *Use computer keys* and connect a keyboard later under *Settings*.
+2. **Calibrate once.** Play along with a click, so that what you hear and what is judged agree. Home reminds you until you have.
+3. **Open today's practice.** On the first day it is the first lesson and nothing else.
+
+> [!TIP]
+> **macOS:** if you downloaded a ZIP instead of cloning, macOS stops the launcher the first time. Allow it under *System Settings, Privacy & Security*, or run `bash start-cadenza.command`.
+>
+> If the MIDI port is busy, close any other app that uses the keyboard and try again. On an Oxygen 61, turn **Smart Chord** and **Smart Scale** off: they add notes, and the judge hears what the keyboard sends.
+
+<br>
+
+## A tour
+
+<img src="docs/shots/stage.jpg" width="100%" alt="The play screen with Für Elise: the engraved score on top, the note highway, the keyboard, the phrase map and the touch meter.">
+
+<sub>Für Elise. The right hand is solid ink, the left an outline in green. Blue is what you have played, red a mistake and nothing else.</sub>
+
+<br>
+
+**The highway and the score.** Notes travel to the keys, one lane for each. The strip above them is engraved from the same notes: beams, rests, ties, second voices, slurs, dynamics, a pedal line, and the finger to use. Each phrase has its own level, which adds notes as you get them right and takes some away when you do not.
+
+**Today's practice.** Home opens on about a quarter of an hour of work: a warm-up, the next lesson, the phrase that went worst in the piece you are learning (looped at 75%), and a piece due again before it fades. It ticks itself off as you play.
+
+<img src="docs/shots/home.jpg" width="100%" alt="Home: the menu on the left; today's practice, this week and a piece to try on the right.">
+
+<br>
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/shots/lesson.jpg" alt="Lesson five, Two hands: the tune as E D C, the next key marked in blue."><br><b>Lessons.</b> Each step listens and moves on when you have played it. Reading, rhythm and theory arrive when a tune needs them.</td>
+<td width="50%" valign="top"><img src="docs/shots/library.jpg" alt="The library: a list of pieces with their levels, and the page of Clair de lune with its opening engraved."><br><b>Pieces.</b> Filter by level, hear one first, play one hand or both, or let the music wait for you note by note.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/shots/riff.jpg" alt="The Riff Repeater over Rondo alla Turca with two phrases selected at sixty percent."><br><b>Riff Repeater.</b> Loop the hard phrases slower. It speeds up by 5% after each pass at 90% or better.</td>
+<td valign="top"><img src="docs/shots/results.jpg" alt="A result: accuracy, bars that went wrong, and the take."><br><b>Hear yourself.</b> The result marks the weak bars. <i>Play my take</i> plays back exactly what you played; any take saves as a MIDI file.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/shots/session.jpg" alt="A session in A minor pentatonic, the scale marked on the keys."><br><b>Session.</b> Pick a key, a groove and a sound. A chord in the left hand moves the band; playing softly thins it out. With <i>Trade</i> on, it plays two bars and you answer.</td>
+<td valign="top"><img src="docs/shots/notehunt.jpg" alt="Note Hunt: cards with a note on a staff slide towards the keys."><br><b>Training.</b> Note Hunt (reading), Chord Siege (chords in any inversion), Echo (ear), Updraft (touch, pp to ff), Scale Runner (evenness) and Tandem (hands together).</td>
+</tr>
+</table>
+
+<details>
+<summary><b>How Tandem works</b>, for hands that are fine apart and fall apart together</summary>
+<br>
+
+Twelve two-bar patterns for five fingers a hand (thumbs on C and G, nothing moves), ordered by how the hands relate: mirrored fingers, parallel notes, one hand holding, one hand twice as fast, hands that never meet, a broken chord under a tune, a syncopation, three against two. Two rhythms practised apart do not add up to the two at once; what is learned is one combined rhythm (both, left, right), so the card beside the highway shows every rung as that one rhythm. A coach decides each pass: a new rhythm is heard once, the rung is walked note by note with no clock, then played with the click from 60% of its tempo, and clean passes raise it. Clean means the notes and the landing: where the hands play together they must arrive within 70 ms of each other (measured between the two key presses, so audio delay does not enter into it). A hand that keeps slipping in the combination is sent off alone for a pass while the piano plays the other. Two clean passes at the goal tempo clear a rung. The up and down arrows set the tempo by hand; the coach carries on from there.
+
+</details>
+
+**English and Turkish.** The interface, the lessons and the notes on every piece are in both. The first start follows the browser's language; *Settings, Language* changes it.
+
+<br>
+
+## The 81 pieces
+
+Close to two hours of music. Each has levels, one hand or both, and the library filters by difficulty.
 
 | | |
-| --- | --- |
-| `start-cadenza.bat` | To play. Builds the game and serves the built copy in Chrome at http://localhost:5230. The page does not reload when files in the folder change. Close the window to stop it. |
-| `dev-cadenza.bat` | To work on it. The Vite dev server with hot reload, same address. Every saved edit reloads the page, so do not practise on this one. |
-| `pnpm install --frozen-lockfile`, `pnpm run setup`, then `pnpm play` or `pnpm dev` | The same two, anywhere else. Setup prepares the piano recordings, which are excluded from Git. |
+|---|---|
+| **Songs** (27) | Hot Cross Buns, Ode to Joy, Happy Birthday, Üsküdar'a Gider İken, Silent Night, Greensleeves, Korobeiniki, Carol of the Bells, In the Hall of the Mountain King and others, plus the originals Paper Boats, Night Train, Amber Hour and Opening Night |
+| **Classical** (45) | Bach (Prelude in C complete, three Inventions, Musette), Mozart (Rondo alla Turca, K. 545), Beethoven (Für Elise complete, the first movement of the Moonlight, the slow movement of the Pathétique), Schubert, Chopin (five Preludes, the opening of a Nocturne), Schumann (Träumerei among six), Brahms, Liszt, Burgmüller, Clementi, Tchaikovsky, Satie, Debussy's Clair de lune, and Rachmaninoff's Prelude in C-sharp minor |
+| **Jazz and ragtime** (8) | Brass Tacks, Verdigris, Salt Air and Lanterns (originals), and four Joplin rags |
+| **Exercises** | Hanon No. 1, and scales in Scale Runner |
 
-Both launchers use the same address on purpose: saved progress belongs to the address, so it is the same in both. Run
-one at a time.
+**Your own.** Import any `.mid`. A list of its tracks lets you say which hand plays which and what to leave out; one track is split at a key you choose. The library keeps the original pitches, and each time you start a piece it is fitted to the keyboard you have: a file played on 61 keys gets its full range back on 88.
 
-Choose **Lift the fallboard** and allow MIDI access in the browser, or choose **Use computer keys** to skip the
-permission request. To add a piano later, open **Settings** and choose **Connect MIDI keyboard**. If the port is
-busy, close any other app using the keyboard and try again.
-
-## What is in it
-
-- **Today's practice.** Home opens on a short list for the day, about a quarter of an hour: a warm-up, the next lesson,
-  the phrase that went worst in the piece you are learning (looped at 75%), and a piece due to be played again before it
-  fades. It ticks itself off as you play. On the first day it is the first lesson and nothing else. Beside it is one
-  piece at your level that you have not tried.
-- **Lessons.** 38 lessons in five parts: first tunes, time and reading, keys and chords, pieces, improvising. The first
-  lesson ends with a tune on three black keys and the fourth is a whole piece; reading, rhythm and theory come in
-  between tunes from then on, each used in a piece soon after it is taught. Choose **Pieces** for guided studies, or use
-  **With a lesson** in the song library. Use **Hear it** to listen, follow the blue key and finger numbers, then play it
-  back. The score shows the part to play in darker ink.
-- **Repertoire.** 81 pieces, close to two hours of music, each with levels that add notes as you get them right, one
-  hand or both. They run from three-note tunes to complete concert pieces, and the library can be filtered by level.
-  - *Songs* (27): Hot Cross Buns, Ode to Joy, Happy Birthday, Üsküdar'a Gider İken, Silent Night, Greensleeves,
-    Korobeiniki, Carol of the Bells, In the Hall of the Mountain King and others, plus the originals Paper Boats,
-    Night Train, Amber Hour and Opening Night.
-  - *Classical* (45): Bach (Prelude in C complete, three Inventions, Musette), Mozart (Rondo alla Turca, K. 545),
-    Beethoven (Für Elise complete, the first movement of the Moonlight, the slow movement of the Pathétique), Schubert,
-    Chopin (five Preludes, the opening of a Nocturne), Schumann (Träumerei among six), Brahms, Liszt, Burgmüller,
-    Clementi, Tchaikovsky, Satie, Debussy's Clair de lune, and Rachmaninoff's Prelude in C-sharp minor.
-  - *Jazz and ragtime* (8): Brass Tacks, Verdigris, Salt Air and Lanterns (originals), and four Joplin rags.
-  - *Exercises:* Hanon No. 1, and scales in Scale Runner.
-
-  Import any `.mid`: a list of its tracks lets you say which hand plays which, several to a hand if you like, and what
-  to leave out; one track is split at a key you choose. **Change the hands** on the piece's page asks again. The
-  library keeps the original pitches. Each time you start a song, the playing part is fitted to your current keyboard.
-  An import used on 61 keys can recover the full A0 to C8 range on an 88-key piano.
-- **The staff.** The strip above the highway is engraved from the notes: beams, rests, ties, triplets, second voices,
-  slurs, dynamics, fingering above the right hand and below the left, and a pedal line. It can be turned off in Settings.
-- **Hear yourself.** After a run or a jam, **Play my take** plays back exactly what you played, with the band, on the
-  highway; **Play it as written** follows it for comparison. The last twenty takes stay with their pieces, and any of
-  them can be saved as a MIDI file. Takes are not part of the backup.
-- **Session.** Pick a key, a scale, a groove and your own sound (grand piano, electric piano, organ, clavinet,
-  vibraphone, synth lead or strings). Every key of the scale is marked in ink with its note name or scale
-  degree, the tonic filled, and the notes of the band's chord are underlined in blue, so you can see which keys belong
-  to the jam. Play a chord or a bass note with the left hand and the band follows; play softly and it thins out, dig
-  in and it builds. The band has three kits (studio, brushes, drum machine), three basses (electric, upright, synth)
-  and eight keys voices, with eight one-touch bands. With Trade on, the band's piano plays two bars and you answer in
-  the next two. The tempo can be nudged while you play; a jam ends with how long you played and how much of it was in
-  the scale.
-- **Training.** Note Hunt (keyboard geography and sight-reading), Chord Siege (chord shapes in any inversion), Echo
-  (play back what you hear), Updraft (touch, pp to ff), Scale Runner (evenness and tempo) and Tandem (hands
-  together). Space or Esc pauses a game; leaving one keeps its score if it is a best.
-- **Tandem.** For the player whose hands are fine apart and fall apart together. Twelve two-bar patterns for five
-  fingers a hand (thumbs on C and G, nothing moves), ordered by how the hands relate: mirrored fingers, parallel
-  notes, one hand holding, one hand twice as fast, hands that never meet, a broken chord under a tune, a
-  syncopation, three against two. Two rhythms practised apart do not add up to the two at once; what is learned is
-  one combined rhythm (both, left, right), so the card beside the highway shows every rung as that one rhythm. A
-  coach decides each pass: a new rhythm is heard once, the rung is walked note by note with no clock, then played
-  with the click from 60% of its tempo, and clean passes raise it. Clean means the notes and the landing: where
-  the hands play together they must arrive within 70 ms of each other (measured between the two key presses, so
-  audio delay does not enter into it). A hand that keeps slipping in the combination is sent off alone for a pass
-  while the piano plays the other. Two clean passes at the goal tempo clear a rung. The up and down arrows set the tempo by
-  hand; the coach carries on from there.
-- **Calibrate.** Play along with a click; the measured offset is applied to judging. It can also be set by hand in
-  Settings. Do it once on a new setup: the home page reminds you until you have.
+<br>
 
 ## How playing is judged
 
@@ -103,11 +198,12 @@ busy, close any other app using the keyboard and try again.
 - A piece that does not fit your keyboard is folded into range note by note; the whole piece moves an octave only when
   much of it lies outside. Folded notes sound as written. Where folding would put two notes on one key at the same
   moment, they become one.
-
 - Long notes have to be held. A note of 0.7 s or more that is let go before 60% of its length counts for half, and the
   score shows where. Note by note only points it out. **Settings → Judge note length** turns it off.
 - The pedal is reported, not scored: in a piece written with pedal the result says how many changes were clean and how
   many smeared into the next harmony.
+
+<br>
 
 ## Controls
 
@@ -122,8 +218,10 @@ busy, close any other app using the keyboard and try again.
 | 1 to 7 | Session: your sound (grand, electric piano, organ, clavinet, vibraphone, synth lead, strings) |
 | A row, with W E T Y U O P for the black keys | Piano from C4 when no MIDI keyboard is connected |
 | Z / X | Octave down / up |
-| Shift / Alt | Loud / soft on the computer keyboard |
+| Shift / Alt (Option on a Mac) | Loud / soft on the computer keyboard |
 | Tab | Sustain pedal, only while playing. On menus Tab moves the focus as usual. |
+
+<br>
 
 ## MIDI keyboards
 
@@ -138,54 +236,76 @@ busy, close any other app using the keyboard and try again.
    When switching instruments during play, return to the menu and restart the piece to use the new range.
    Use **No camera movement** under Settings to keep the entire keyboard in view.
 
-### Oxygen 61 tips
-
-- Turn **Smart Chord** and **Smart Scale** off. They add or bend notes, and the judge hears what the keyboard sends.
 - The pads on channel 10 play the session drum kit live.
 - Any knob or fader can be mapped in Settings (MIDI learn): band intensity, speed, Riff Repeater, restart phrase.
 - The sustain pedal input works everywhere.
 
+<br>
+
 ## Your data
 
-Levels, bests, lesson progress, the practice log, settings, calibration and imported MIDI files live in the browser,
+There is no account and no telemetry. Levels, bests, lesson progress, the practice log, settings, calibration and imported MIDI files live in the browser,
 tied to the site's address and browser profile. The local app at `http://localhost:5230`, the release preview on
 port 5231 and a hosted site have separate saves. There is no account sync. Clearing site data removes the local
 copy. Under **Settings → Your data**, choose **Save a backup** to download a copy. **Restore** checks the
 file and its MIDI tracks before asking you to confirm. **Replace** overwrites this profile's Cadenza progress,
 settings and imported files, including removing imports absent from the backup. Save a copy first to keep both sets.
 
-## Build and test
+<br>
 
-```
+## Known limitations
+
+- Web MIDI decides the browser. It is developed in Chrome, and Edge is the same engine. Firefox has Web MIDI too but has not been tested. Safari has none, so only the computer keys play there.
+- It is laid out for a laptop or a desktop screen. A phone shows it but is too small to play from.
+- Developed on Windows. It runs in Safari's engine and the Mac launcher has been run on Linux, but it has not been played on a real Mac yet.
+- Developed on an M-Audio Oxygen 61. Other keyboards are covered by tests with simulated ports, not by hand yet: the list still to do is in [LAUNCH.md](LAUNCH.md).
+- Grace notes and ornaments are left out of the scores.
+- Timing depends on your sound output. Bluetooth headphones are late by more than calibration should have to fix; use a cable.
+
+<br>
+
+## For developers
+
+```bash
 pnpm typecheck
-pnpm test        # music, lessons, backup and restore, and the game played by a bot on a fake clock
-pnpm build
+pnpm test               # music, lessons, backup and restore, and the game played by a bot on a fake clock
+pnpm build:release      # tests, types, then a static site in dist-release/ with credits and notices
+pnpm preview:release    # http://localhost:5231
+pnpm build:site         # the website with the game under play/, in dist-site/, ready for any HTTPS host
 ```
 
-The game-loop tests (`tests/learn.test.ts`, `tests/fit.test.ts`, `tests/flow.test.ts`, `tests/tandem.test.ts`) run the
-real mode controllers with no screen and no sound; the rig is `tests/helpers/harness.ts`.
+| Folder | What is in it |
+|---|---|
+| `src/` | The app: React 19 for the pages, three.js for the stage, Web MIDI and Web Audio for the rest |
+| `src/music/`, `src/lessons/` | The pieces and the course |
+| `src/modes/` | Play, sessions, lessons and the training games. They run without a screen or sound, which is how the tests play them |
+| `src/i18n/tr.ts` | Turkish. English is written in the code and is the key: `t('Play again')`. A test collects every sentence and fails when one has no Turkish |
+| `tests/` | 459 tests. The rig that plays the game is `tests/helpers/harness.ts` |
+| `scripts/` | Piano set-up, the score importer and its LilyPond sources, the release build |
+| `film/` | How the films are made: the app is stepped frame by frame and plays its own soundtrack |
+| `docs/` | The website, with a first lesson you can play. Open `docs/index.html` |
 
-English is written in the code and is the key: `t('Play again')` looks it up in `src/i18n/tr.ts`. `tests/i18n.test.ts`
-collects every sentence the interface can show, from the source, the lessons and the pieces, and fails when one has no
-Turkish, when an entry is no longer used, or when a `{placeholder}` was lost.
+`pnpm build:release` needs a complete piano bank. Keep the ordinary `dist/` build for local play. Before hosting it, go through the [launch checklist](LAUNCH.md): hardware, players and HTTPS.
 
-## Public build
+The design follows what makes Rocksmith work as a teacher, translated to piano: difficulty per phrase with hysteresis, a riff repeater with an accelerator, a band whose intensity follows your playing, a game for each skill. The look is an Urtext edition: paper and ink, EB Garamond for words, Inter for labels, Bravura for the music. No glow. Emblems and game cards are typeset; `src/ui/art.tsx` draws a plate instead when `public/art/manifest.json` has one.
 
-Run `pnpm run setup` to prepare recordings and `pnpm build:release` to test, typecheck and build the static
-site in `dist-release/`. This build requires a complete piano bank and includes the credits and dependency
-notices. Use `pnpm preview:release` to try it at [localhost:5231](http://localhost:5231/).
-Keep the ordinary `dist/` build for local play and film capture. See the [launch checklist](LAUNCH.md) for
-hardware testing and HTTPS hosting.
+<br>
 
-## Art
+## Sister projects
 
-The edition is typeset: emblems, game cards and badges are numerals and initials in engraved roundels. `Art` in
-`src/ui/art.tsx` draws a plate instead when `public/art/manifest.json` has an entry named `ink-<name>`; none exist
-yet. `scripts/gen-art.mjs` and `scripts/matte-art.py` are the ComfyUI pipeline (Qwen Image, BiRefNet matte) that
-painted the emblems of the earlier concert-grand look; its raw renders stay in `art-src/`, out of git.
+| Project | What it is |
+|---|---|
+| [AlterLab Dekupaj](https://github.com/AlterLab-IEU/AlterLab_Dekupaj) | Takes a film or a song apart into its sounds, on your own computer |
+| [AlterLab Academic Skills](https://github.com/AlterLab-IEU/AlterLab-Academic-Skills) | Claude Agent Skills for faculty and researchers |
+| [AlterLab GameForge](https://github.com/AlterLab-IEU/AlterLab_GameForge) | An indie game studio inside Claude Code |
+| [AlterLab FC Skills](https://github.com/AlterLab-IEU/AlterLab-FC-Skills) | Claude skills for communication students |
+
+<br>
 
 ## Credits and licences
 
+- No licence has been chosen for Cadenza's own code yet. Until there is one, all rights are reserved: © 2026 AlterLab,
+  Izmir University of Economics. The recordings, fonts and scores below keep their own licences.
 - Piano: Salamander Grand Piano V3, a Yamaha C5 sampled by Alexander Holm, CC BY 3.0; retuned version by Markus
   Fiedler; SFZ by kinwie (github.com/sfzinstruments/SalamanderGrandPiano). The app ships a four-layer cut built by
   `scripts/build-piano.py`; the launch film plays the full library through `film/piano_render.py`. See

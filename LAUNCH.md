@@ -47,6 +47,16 @@ No automated check answers these. Watch, and do not help.
 - [ ] Someone who plays takes a two- or three-diamond piece to a clean run. Is the judging of long notes fair?
 - [ ] The three of them open the app again a day later. Does today's practice list make sense to them?
 
+## Website
+
+`pnpm build:site` runs the tests, builds the release and puts it under `play/` next to the page in `docs/`, all in
+`dist-site/`. `pnpm preview:site` serves that at [localhost:5231](http://localhost:5231/). It is static, every address
+in it is relative, and it needs HTTPS for MIDI, so GitHub Pages or any static host will do. Building it publishes nothing.
+
+- [ ] On the hosted address: the first page plays its three notes, the film plays, **Play in the browser** opens the game,
+      and Chrome asks for MIDI there.
+- [ ] The same on a Mac: Chrome with a keyboard plugged in, and Safari, which should say it has no Web MIDI.
+
 ## Hosted preview
 
 - [ ] Serve the **contents of `dist-release/`** over HTTPS at the root or under a path ending in a slash.
